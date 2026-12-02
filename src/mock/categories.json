@@ -1,0 +1,86 @@
+[
+  {
+    "id": "CAT-001",
+    "name": "Computer Science",
+    "code": "CS",
+    "description": "Algorithms, distributed systems, software engineering, and computational theory.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-002",
+    "name": "Artificial Intelligence",
+    "code": "AI",
+    "description": "Machine learning, deep neural networks, NLP, computer vision, and generative AI.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-003",
+    "name": "Mechanical",
+    "code": "ME",
+    "description": "Thermodynamics, robotics, manufacturing systems, and fluid mechanics.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-004",
+    "name": "Civil",
+    "code": "CE",
+    "description": "Structural engineering, smart infrastructure, geotechnical analysis, and green concrete.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-005",
+    "name": "Commerce",
+    "code": "COM",
+    "description": "Accounting standards, corporate taxation, fintech adoption, and international trade.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-006",
+    "name": "Management",
+    "code": "MGT",
+    "description": "Strategic leadership, supply chain optimization, HR analytics, and organizational behavior.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-007",
+    "name": "Education",
+    "code": "EDU",
+    "description": "Pedagogical innovation, EdTech integration, curriculum design, and inclusive learning.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-008",
+    "name": "Medical",
+    "code": "MED",
+    "description": "Clinical pharmacology, public health epidemiology, biomedical imaging, and genomics.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-009",
+    "name": "Law",
+    "code": "LAW",
+    "description": "Constitutional jurisprudence, cyber law, intellectual property rights, and arbitration.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-010",
+    "name": "Economics",
+    "code": "ECO",
+    "description": "Macroeconomic policy, behavioral economics, econometrics, and sustainable development.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-011",
+    "name": "Biotechnology",
+    "code": "BIO",
+    "description": "Molecular biology, bioinformatics, CRISPR gene editing, and bioprocess engineering.",
+    "status": "Active"
+  },
+  {
+    "id": "CAT-012",
+    "name": "Data Science",
+    "code": "DS",
+    "description": "Big data pipelines, predictive modeling, statistical inference, and graph analytics.",
+    "status": "Active"
+  }
+]
