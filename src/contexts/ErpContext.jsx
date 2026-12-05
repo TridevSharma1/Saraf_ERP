@@ -1,41 +1,67 @@
+'use client';
+
 import { useCallback, useEffect, useState } from 'react';
-import { loadErpState, resetErpState, saveErpState } from '../services/mockService';
-import { generateNextId } from '../utils/helpers';
+import { apiService, getAuthToken, setAuthToken } from '../services/apiService';
+import { exportToJson } from '../utils/helpers';
 import { ErpContext } from './erpContextInstance';
 
-const AUTH_STORAGE_KEY = 'saraf_academy_erp_auth';
+const INITIAL_STATE = {
+  papers: [],
+  theses: [],
+  researchers: [],
+  categories: [],
+  departments: [],
+  universities: [],
+  journals: [],
+  organization: {
+    projectName: 'Saraf Academy Research ERP',
+    clientName: 'Ajay Saraf',
+    businessName: 'Saraf Academy Research',
+    businessType: 'Research Paper & Thesis Publication Organization',
+    address: '',
+    landmark: '',
+    phone: '',
+    email: '',
+    primaryColor: '#0F4C81',
+    darkMode: false
+  },
+  adminProfile: {
+    name: '',
+    role: 'Chief Administrator',
+    email: '',
+    phone: '',
+    avatarInitials: 'AS',
+    avatarUrl: ''
+  },
+  activities: [],
+  integrations: {
+    database: true,
+    cloudinary: false,
+    email: false
+  }
+};
+
+function computeColorShades(hex) {
+  const clean = /^#([0-9a-f]{6})$/i.test(hex || '') ? hex : '#0F4C81';
+  const num = parseInt(clean.slice(1), 16);
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  const darken = (c) => Math.max(0, Math.round(c * 0.78));
+  const hover = `#${[darken(r), darken(g), darken(b)]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')}`;
+  const soft = `rgba(${r}, ${g}, ${b}, 0.12)`;
+  return { primary: clean, hover, soft };
+}
 
 export function ErpProvider({ children }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    try {
-      return localStorage.getItem(AUTH_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const [state, setState] = useState(() => loadErpState());
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState(INITIAL_STATE);
   const [activePage, setActivePage] = useState('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
   const [toasts, setToasts] = useState([]);
-
-  // Sync dark mode class to document root
-  useEffect(() => {
-    const root = document.documentElement;
-    if (state.organization?.darkMode) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    if (state.organization?.primaryColor) {
-      root.style.setProperty('--erp-primary', state.organization.primaryColor);
-    }
-  }, [state.organization?.darkMode, state.organization?.primaryColor]);
-
-  // Persist ERP state to localStorage
-  useEffect(() => {
-    saveErpState(state);
-  }, [state]);
 
   const addToast = useCallback((message, type = 'success') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -49,222 +75,398 @@ export function ErpProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const login = useCallback((username, password) => {
-    const savedPass = localStorage.getItem('saraf_erp_admin_pass') || 'admin123';
-    if (username.trim() === 'admin' && password === savedPass) {
+  const loadBootstrap = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await apiService.bootstrap();
+      setState((prev) => ({
+        ...prev,
+        ...data,
+        organization: { ...prev.organization, ...(data.organization || {}) },
+        adminProfile: { ...prev.adminProfile, ...(data.adminProfile || {}) }
+      }));
       setIsAuthenticated(true);
-      try {
-        localStorage.setItem(AUTH_STORAGE_KEY, 'true');
-      } catch {
-        // ignore
+    } catch (err) {
+      if (err.status === 401) {
+        setAuthToken('');
+        setIsAuthenticated(false);
+      } else {
+        addToast(err.message || 'Failed to load ERP data.', 'error');
       }
-      setActivePage('dashboard');
-      addToast('Welcome back, Ajay Saraf! Logged in to Saraf Academy Research ERP.', 'success');
-      return { ok: true };
+    } finally {
+      setLoading(false);
     }
-    return { ok: false, error: 'Invalid username or password. Use admin / admin123.' };
   }, [addToast]);
 
-  const logout = useCallback(() => {
-    setIsAuthenticated(false);
-    try {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-    } catch {
-      // ignore
+  // Initial load: bootstrap if token exists, otherwise load public organization info
+  useEffect(() => {
+    if (getAuthToken()) {
+      loadBootstrap();
+    } else {
+      apiService
+        .getPublicOrg()
+        .then((res) => {
+          if (res.organization) {
+            setState((prev) => ({
+              ...prev,
+              organization: { ...prev.organization, ...res.organization }
+            }));
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
     }
+  }, [loadBootstrap]);
+
+  // Sync dark mode and primary color to document root
+  useEffect(() => {
+    const root = document.documentElement;
+    if (state.organization?.darkMode) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    if (state.organization?.primaryColor) {
+      const { primary, hover, soft } = computeColorShades(state.organization.primaryColor);
+      root.style.setProperty('--erp-primary', primary);
+      root.style.setProperty('--erp-primary-hover', hover);
+      root.style.setProperty('--erp-primary-soft', soft);
+    }
+  }, [state.organization?.darkMode, state.organization?.primaryColor]);
+
+  const login = useCallback(
+    async (email, password) => {
+      try {
+        const res = await apiService.login(email, password);
+        setAuthToken(res.token);
+        setIsAuthenticated(true);
+        setActivePage('dashboard');
+        await loadBootstrap();
+        addToast(`Welcome back, ${res.admin?.name || 'Admin'}!`, 'success');
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err.message || 'Invalid credentials.' };
+      }
+    },
+    [addToast, loadBootstrap]
+  );
+
+  const logout = useCallback(() => {
+    setAuthToken('');
+    setIsAuthenticated(false);
+    setState(INITIAL_STATE);
     setActivePage('dashboard');
     addToast('Signed out securely.', 'info');
   }, [addToast]);
 
-  const logActivity = useCallback((action, type = 'update') => {
-    setState((prev) => ({
-      ...prev,
-      activities: [
-        {
-          id: `ACT-${Date.now()}`,
-          action,
-          user: prev.adminProfile.name,
-          time: 'Just now',
-          type
-        },
-        ...prev.activities.slice(0, 14)
-      ]
-    }));
-  }, []);
-
   // --- Research Papers CRUD & Workflow ---
-  const addPaper = useCallback((paper) => {
-    const newId = paper.paperId || generateNextId('SAR-RP-', state.papers.map((p) => p.paperId), 2024001);
-    const record = {
-      ...paper,
-      paperId: newId,
-      year: paper.publicationDate ? Number(paper.publicationDate.slice(0, 4)) : new Date().getFullYear()
-    };
-    setState((prev) => ({ ...prev, papers: [record, ...prev.papers] }));
-    logActivity(`Added Research Paper ${newId}`, 'create');
-    addToast(`Research paper ${newId} added successfully.`);
-  }, [state.papers, logActivity, addToast]);
+  const addPaper = useCallback(
+    async (paper) => {
+      try {
+        const res = await apiService.addPaper(paper);
+        setState((prev) => ({ ...prev, papers: [res.paper, ...prev.papers] }));
+        addToast(`Research paper ${res.paper.paperId} added successfully.`);
+        loadBootstrap();
+        return { ok: true, paper: res.paper };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast, loadBootstrap]
+  );
 
-  const updatePaper = useCallback((paperId, updates) => {
-    setState((prev) => ({
-      ...prev,
-      papers: prev.papers.map((p) =>
-        p.paperId === paperId
-          ? {
-              ...p,
-              ...updates,
-              year: updates.publicationDate ? Number(updates.publicationDate.slice(0, 4)) : p.year
-            }
-          : p
-      )
-    }));
-    logActivity(`Updated Research Paper ${paperId}`, 'update');
-    addToast(`Research paper ${paperId} updated.`);
-  }, [logActivity, addToast]);
+  const updatePaper = useCallback(
+    async (paperId, updates) => {
+      try {
+        const res = await apiService.updatePaper(paperId, updates);
+        setState((prev) => ({
+          ...prev,
+          papers: prev.papers.map((p) => ((p.paperId || p._id) === paperId ? res.paper : p))
+        }));
+        addToast(`Research paper ${paperId} updated.`);
+        return { ok: true, paper: res.paper };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
 
-  const deletePaper = useCallback((paperId) => {
-    setState((prev) => ({
-      ...prev,
-      papers: prev.papers.filter((p) => p.paperId !== paperId)
-    }));
-    logActivity(`Deleted Research Paper ${paperId}`, 'delete');
-    addToast(`Research paper ${paperId} deleted.`, 'info');
-  }, [logActivity, addToast]);
+  const deletePaper = useCallback(
+    async (paperId) => {
+      try {
+        await apiService.deletePaper(paperId);
+        setState((prev) => ({
+          ...prev,
+          papers: prev.papers.filter((p) => (p.paperId || p._id) !== paperId)
+        }));
+        addToast(`Research paper ${paperId} deleted.`, 'info');
+        return { ok: true };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
 
-  const setPaperStatus = useCallback((paperId, status, remarks) => {
-    setState((prev) => ({
-      ...prev,
-      papers: prev.papers.map((p) =>
-        p.paperId === paperId
-          ? {
-              ...p,
-              status,
-              remarks: remarks ?? p.remarks,
-              publicationDate: status === 'Published' ? new Date().toISOString().slice(0, 10) : p.publicationDate
-            }
-          : p
-      )
-    }));
-    logActivity(`Marked Paper ${paperId} as ${status}`, status === 'Rejected' ? 'reject' : 'approve');
-    addToast(`Paper ${paperId} marked as ${status}.`, status === 'Rejected' ? 'error' : 'success');
-  }, [logActivity, addToast]);
+  const setPaperStatus = useCallback(
+    async (paperId, status, remarks) => {
+      try {
+        const res = await apiService.setPaperStatus(paperId, status, remarks);
+        setState((prev) => ({
+          ...prev,
+          papers: prev.papers.map((p) => ((p.paperId || p._id) === paperId ? res.paper : p))
+        }));
+        addToast(`Paper ${paperId} marked as ${status}.`, status === 'Rejected' ? 'error' : 'success');
+        return { ok: true, paper: res.paper };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
 
   // --- Thesis CRUD & Workflow ---
-  const addThesis = useCallback((thesis) => {
-    const newId = thesis.thesisId || generateNextId('SAR-TH-', state.theses.map((t) => t.thesisId), 2024501);
-    const record = { ...thesis, thesisId: newId, year: Number(thesis.year) || new Date().getFullYear() };
-    setState((prev) => ({ ...prev, theses: [record, ...prev.theses] }));
-    logActivity(`Added Thesis ${newId}`, 'create');
-    addToast(`Thesis ${newId} added successfully.`);
-  }, [state.theses, logActivity, addToast]);
-
-  const updateThesis = useCallback((thesisId, updates) => {
-    setState((prev) => ({
-      ...prev,
-      theses: prev.theses.map((t) => (t.thesisId === thesisId ? { ...t, ...updates } : t))
-    }));
-    logActivity(`Updated Thesis ${thesisId}`, 'update');
-    addToast(`Thesis ${thesisId} updated.`);
-  }, [logActivity, addToast]);
-
-  const deleteThesis = useCallback((thesisId) => {
-    setState((prev) => ({
-      ...prev,
-      theses: prev.theses.filter((t) => t.thesisId !== thesisId)
-    }));
-    logActivity(`Deleted Thesis ${thesisId}`, 'delete');
-    addToast(`Thesis ${thesisId} deleted.`, 'info');
-  }, [logActivity, addToast]);
-
-  const setThesisStatus = useCallback((thesisId, status, remarks) => {
-    const today = new Date().toISOString().slice(0, 10);
-    setState((prev) => ({
-      ...prev,
-      theses: prev.theses.map((t) =>
-        t.thesisId === thesisId
-          ? {
-              ...t,
-              status,
-              remarks: remarks ?? t.remarks,
-              approvalDate: status === 'Approved' || status === 'Published' ? t.approvalDate || today : t.approvalDate
-            }
-          : t
-      )
-    }));
-    logActivity(`Marked Thesis ${thesisId} as ${status}`, status === 'Rejected' ? 'reject' : 'approve');
-    addToast(`Thesis ${thesisId} marked as ${status}.`, status === 'Rejected' ? 'error' : 'success');
-  }, [logActivity, addToast]);
-
-  // --- Generic Entity CRUD (Researchers, Categories, Departments, Universities) ---
-  const createEntityCrud = useCallback((key, idPrefix, label) => ({
-    add: (item) => {
-      setState((prev) => {
-        const list = prev[key];
-        const id = item.id || generateNextId(idPrefix, list.map((x) => x.id));
-        return { ...prev, [key]: [{ ...item, id }, ...list] };
-      });
-      logActivity(`Added ${label}: ${item.name}`, 'create');
-      addToast(`${label} added successfully.`);
+  const addThesis = useCallback(
+    async (thesis) => {
+      try {
+        const res = await apiService.addThesis(thesis);
+        setState((prev) => ({ ...prev, theses: [res.thesis, ...prev.theses] }));
+        addToast(`Thesis ${res.thesis.thesisId} added successfully.`);
+        loadBootstrap();
+        return { ok: true, thesis: res.thesis };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
     },
-    update: (id, updates) => {
+    [addToast, loadBootstrap]
+  );
+
+  const updateThesis = useCallback(
+    async (thesisId, updates) => {
+      try {
+        const res = await apiService.updateThesis(thesisId, updates);
+        setState((prev) => ({
+          ...prev,
+          theses: prev.theses.map((t) => ((t.thesisId || t._id) === thesisId ? res.thesis : t))
+        }));
+        addToast(`Thesis ${thesisId} updated.`);
+        return { ok: true, thesis: res.thesis };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
+
+  const deleteThesis = useCallback(
+    async (thesisId) => {
+      try {
+        await apiService.deleteThesis(thesisId);
+        setState((prev) => ({
+          ...prev,
+          theses: prev.theses.filter((t) => (t.thesisId || t._id) !== thesisId)
+        }));
+        addToast(`Thesis ${thesisId} deleted.`, 'info');
+        return { ok: true };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
+
+  const setThesisStatus = useCallback(
+    async (thesisId, status, remarks) => {
+      try {
+        const res = await apiService.setThesisStatus(thesisId, status, remarks);
+        setState((prev) => ({
+          ...prev,
+          theses: prev.theses.map((t) => ((t.thesisId || t._id) === thesisId ? res.thesis : t))
+        }));
+        addToast(`Thesis ${thesisId} marked as ${status}.`, status === 'Rejected' ? 'error' : 'success');
+        return { ok: true, thesis: res.thesis };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
+
+  // --- Generic Entity CRUD ---
+  const createEntityCrud = useCallback(
+    (key, resource, label) => ({
+      add: async (item) => {
+        try {
+          const res = await apiService.addEntity(resource, item);
+          setState((prev) => ({ ...prev, [key]: [res.item, ...prev[key]] }));
+          addToast(`${label} added successfully.`);
+          return { ok: true, item: res.item };
+        } catch (err) {
+          addToast(err.message, 'error');
+          return { ok: false, error: err.message };
+        }
+      },
+      update: async (id, updates) => {
+        try {
+          const res = await apiService.updateEntity(resource, id, updates);
+          setState((prev) => ({
+            ...prev,
+            [key]: prev[key].map((x) => ((x.id || String(x._id)) === id ? res.item : x))
+          }));
+          addToast(`${label} updated.`);
+          return { ok: true, item: res.item };
+        } catch (err) {
+          addToast(err.message, 'error');
+          return { ok: false, error: err.message };
+        }
+      },
+      remove: async (id) => {
+        try {
+          await apiService.deleteEntity(resource, id);
+          setState((prev) => ({
+            ...prev,
+            [key]: prev[key].filter((x) => (x.id || String(x._id)) !== id)
+          }));
+          addToast(`${label} removed.`, 'info');
+          return { ok: true };
+        } catch (err) {
+          addToast(err.message, 'error');
+          return { ok: false, error: err.message };
+        }
+      }
+    }),
+    [addToast]
+  );
+
+  const researchersCrud = createEntityCrud('researchers', 'researchers', 'Researcher');
+  const categoriesCrud = createEntityCrud('categories', 'categories', 'Category');
+  const departmentsCrud = createEntityCrud('departments', 'departments', 'Department');
+  const universitiesCrud = createEntityCrud('universities', 'universities', 'University');
+  const journalsCrud = createEntityCrud('journals', 'journals', 'Journal');
+
+  // --- Profile, Settings, Uploads & Email ---
+  const updateProfile = useCallback(
+    async (updates) => {
+      try {
+        const res = await apiService.updateProfile(updates);
+        if (res.token) {
+          setAuthToken(res.token);
+        }
+        setState((prev) => ({ ...prev, adminProfile: res.admin }));
+        addToast('Admin profile updated successfully.');
+        return { ok: true, admin: res.admin };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
+
+  const updatePassword = useCallback(
+    async (currentPassword, newPassword) => {
+      try {
+        await apiService.updatePassword(currentPassword, newPassword);
+        addToast('Admin password updated successfully.');
+        return { ok: true };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
+
+  const updateOrganization = useCallback(
+    async (updates) => {
+      try {
+        const res = await apiService.updateOrganization(updates);
+        setState((prev) => ({ ...prev, organization: { ...prev.organization, ...res.organization } }));
+        addToast('Organization settings saved.');
+        return { ok: true, organization: res.organization };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
+
+  const toggleDarkMode = useCallback(async () => {
+    const prevDark = Boolean(state.organization?.darkMode);
+    const nextDark = !prevDark;
+    setState((prev) => ({
+      ...prev,
+      organization: { ...prev.organization, darkMode: nextDark }
+    }));
+    try {
+      const res = await apiService.updateOrganization({ darkMode: nextDark });
+      if (res.organization) {
+        setState((prev) => ({ ...prev, organization: { ...prev.organization, ...res.organization } }));
+      }
+    } catch (err) {
       setState((prev) => ({
         ...prev,
-        [key]: prev[key].map((x) => (x.id === id ? { ...x, ...updates } : x))
+        organization: { ...prev.organization, darkMode: prevDark }
       }));
-      logActivity(`Updated ${label} ${id}`, 'update');
-      addToast(`${label} updated.`);
-    },
-    remove: (id) => {
-      setState((prev) => ({
-        ...prev,
-        [key]: prev[key].filter((x) => x.id !== id)
-      }));
-      logActivity(`Deleted ${label} ${id}`, 'delete');
-      addToast(`${label} removed.`, 'info');
+      addToast(err.message || 'Failed to update theme preference.', 'error');
     }
-  }), [logActivity, addToast]);
+  }, [state.organization?.darkMode, addToast]);
 
-  const researchersCrud = createEntityCrud('researchers', 'RES-', 'Researcher');
-  const categoriesCrud = createEntityCrud('categories', 'CAT-', 'Category');
-  const departmentsCrud = createEntityCrud('departments', 'DEP-', 'Department');
-  const universitiesCrud = createEntityCrud('universities', 'UNI-', 'University');
-  const journalsCrud = createEntityCrud('journals', 'JRN-', 'Journal');
+  const uploadDocument = useCallback(
+    async (file, folder) => {
+      try {
+        const res = await apiService.uploadFile(file, folder);
+        addToast(`Uploaded ${res.originalName} to Cloudinary.`);
+        return res;
+      } catch (err) {
+        addToast(err.message || 'File upload failed.', 'error');
+        throw err;
+      }
+    },
+    [addToast]
+  );
 
-  // --- Profile & Settings ---
-  const updateProfile = useCallback((updates) => {
-    setState((prev) => ({
-      ...prev,
-      adminProfile: { ...prev.adminProfile, ...updates }
-    }));
-    logActivity('Updated Admin Profile', 'update');
-    addToast('Admin profile updated successfully.');
-  }, [logActivity, addToast]);
-
-  const updateOrganization = useCallback((updates) => {
-    setState((prev) => ({
-      ...prev,
-      organization: { ...prev.organization, ...updates }
-    }));
-    addToast('Organization settings saved.');
+  const downloadBackup = useCallback(async () => {
+    try {
+      const data = await apiService.getBackup();
+      exportToJson(`saraf_academy_erp_backup_${new Date().toISOString().slice(0, 10)}.json`, data);
+      addToast('Database backup downloaded as JSON.');
+      return { ok: true };
+    } catch (err) {
+      addToast(err.message, 'error');
+      return { ok: false, error: err.message };
+    }
   }, [addToast]);
 
-  const toggleDarkMode = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      organization: { ...prev.organization, darkMode: !prev.organization.darkMode }
-    }));
-  }, []);
-
-  const resetMockData = useCallback(() => {
-    const fresh = resetErpState();
-    setState(fresh);
-    addToast('All mock data restored to factory defaults.', 'info');
-  }, [addToast]);
+  const sendTestEmail = useCallback(
+    async (to) => {
+      try {
+        const res = await apiService.sendTestEmail(to);
+        addToast(res.message || 'Test email sent.');
+        return { ok: true };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [addToast]
+  );
 
   return (
     <ErpContext.Provider
       value={{
         isAuthenticated,
+        loading,
         login,
         logout,
         activePage,
@@ -275,6 +477,7 @@ export function ErpProvider({ children }) {
         addToast,
         dismissToast,
         state,
+        refreshData: loadBootstrap,
         addPaper,
         updatePaper,
         deletePaper,
@@ -289,9 +492,12 @@ export function ErpProvider({ children }) {
         universitiesCrud,
         journalsCrud,
         updateProfile,
+        updatePassword,
         updateOrganization,
         toggleDarkMode,
-        resetMockData
+        uploadDocument,
+        downloadBackup,
+        sendTestEmail
       }}
     >
       {children}

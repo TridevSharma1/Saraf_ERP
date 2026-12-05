@@ -1,3 +1,5 @@
+'use client';
+
 import { StatusBadge } from './UiPrimitives';
 
 /**
@@ -39,7 +41,25 @@ export function PaperDetailsView({ paper }) {
         <p><strong>Department:</strong> {paper.department}</p>
         <p><strong>Email:</strong> {paper.email}</p>
         <p><strong>Phone:</strong> {paper.phone || '—'}</p>
-        <p><strong>PDF File:</strong> {paper.paperPdf || 'N/A'}</p>
+        <p>
+          <strong>PDF File:</strong>{' '}
+          {paper.paperPdf ? (
+            paper.paperPdf.startsWith('http') ? (
+              <a
+                href={paper.paperPdf}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[#0F4C81] dark:text-sky-300 underline font-medium"
+              >
+                {paper.paperPdfName || 'View / Download PDF'}
+              </a>
+            ) : (
+              paper.paperPdf
+            )
+          ) : (
+            'N/A'
+          )}
+        </p>
         <p><strong>Keywords:</strong> {paper.keywords}</p>
       </div>
 

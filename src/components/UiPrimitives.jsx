@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import { getStatusBadgeClasses } from '../utils/helpers';
 import { Icon } from './Icons';
 
@@ -92,6 +95,8 @@ export function ConfirmDialog({
   confirmText = 'Confirm',
   variant = 'danger'
 }) {
+  const [confirming, setConfirming] = useState(false);
+
   if (!isOpen) return null;
   const btnCls =
     variant === 'danger'
@@ -100,12 +105,23 @@ export function ConfirmDialog({
       ? 'bg-[#2E8B57] hover:bg-[#246e44] text-white'
       : 'bg-[#0F4C81] hover:bg-[#0b3a63] text-white';
 
+  const handleConfirm = async () => {
+    setConfirming(true);
+    try {
+      await onConfirm();
+    } finally {
+      setConfirming(false);
+      onClose();
+    }
+  };
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm">
       <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">{message}</p>
       <div className="flex justify-end gap-3">
         <button
           type="button"
+          disabled={confirming}
           onClick={onClose}
           className="px-4 py-2 text-sm font-medium rounded-lg border border-[#CBD5E1] dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
         >
@@ -113,13 +129,11 @@ export function ConfirmDialog({
         </button>
         <button
           type="button"
-          onClick={() => {
-            onConfirm();
-            onClose();
-          }}
-          className={`px-4 py-2 text-sm font-medium rounded-lg transition ${btnCls}`}
+          disabled={confirming}
+          onClick={handleConfirm}
+          className={`px-4 py-2 text-sm font-medium rounded-lg disabled:opacity-60 transition ${btnCls}`}
         >
-          {confirmText}
+          {confirming ? 'Please wait...' : confirmText}
         </button>
       </div>
     </Modal>

@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icons';
 import { ToastContainer } from '../components/UiPrimitives';
 import { useErp } from '../hooks/useErp';
@@ -33,6 +35,18 @@ export function ErpLayout({ children }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef(null);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const handleOutside = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [profileOpen]);
 
   const currentNav = NAV_ITEMS.find((n) => n.id === activePage) || NAV_ITEMS[0];
 
@@ -44,31 +58,43 @@ export function ErpLayout({ children }) {
     const papers = state.papers
       .filter(
         (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.paperId.toLowerCase().includes(q) ||
-          p.researcherName.toLowerCase().includes(q)
+          (p.title || '').toLowerCase().includes(q) ||
+          (p.paperId || '').toLowerCase().includes(q) ||
+          (p.researcherName || '').toLowerCase().includes(q)
       )
       .slice(0, 4);
 
     const theses = state.theses
       .filter(
         (t) =>
-          t.title.toLowerCase().includes(q) ||
-          t.thesisId.toLowerCase().includes(q) ||
-          t.researchScholar.toLowerCase().includes(q)
+          (t.title || '').toLowerCase().includes(q) ||
+          (t.thesisId || '').toLowerCase().includes(q) ||
+          (t.researchScholar || '').toLowerCase().includes(q)
       )
       .slice(0, 4);
 
     const researchers = state.researchers
-      .filter((r) => r.name.toLowerCase().includes(q) || r.researchArea.toLowerCase().includes(q))
+      .filter(
+        (r) =>
+          (r.name || '').toLowerCase().includes(q) ||
+          (r.researchArea || '').toLowerCase().includes(q)
+      )
       .slice(0, 3);
 
     const universities = state.universities
-      .filter((u) => u.name.toLowerCase().includes(q) || u.location.toLowerCase().includes(q))
+      .filter(
+        (u) =>
+          (u.name || '').toLowerCase().includes(q) ||
+          (u.location || '').toLowerCase().includes(q)
+      )
       .slice(0, 3);
 
     const departments = state.departments
-      .filter((d) => d.name.toLowerCase().includes(q) || d.head.toLowerCase().includes(q))
+      .filter(
+        (d) =>
+          (d.name || '').toLowerCase().includes(q) ||
+          (d.head || '').toLowerCase().includes(q)
+      )
       .slice(0, 3);
 
     return { papers, theses, researchers, universities, departments };
@@ -92,7 +118,8 @@ export function ErpLayout({ children }) {
 
       {/* Left Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-screen flex flex-col bg-[#0F4C81] text-white transition-all duration-200 shrink-0 ${
+        style={{ backgroundColor: 'var(--erp-primary)' }}
+        className={`fixed lg:sticky top-0 left-0 z-40 h-screen flex flex-col text-white transition-all duration-200 shrink-0 ${
           sidebarCollapsed ? 'w-20' : 'w-72'
         } ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
@@ -103,8 +130,12 @@ export function ErpLayout({ children }) {
           </div>
           {!sidebarCollapsed && (
             <div className="min-w-0">
-              <p className="text-sm font-bold tracking-tight truncate">Saraf Academy</p>
-              <p className="text-[11px] text-sky-200 truncate">Research ERP v2.0</p>
+              <p className="text-sm font-bold tracking-tight truncate">
+                {state.organization.businessName || 'Saraf Academy'}
+              </p>
+              <p className="text-[11px] text-sky-200 truncate">
+                {state.organization.projectName || 'Research ERP v2.0'}
+              </p>
             </div>
           )}
         </div>
@@ -242,7 +273,7 @@ export function ErpLayout({ children }) {
                 title={sidebarCollapsed ? item.label : undefined}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-white text-[#0F4C81] shadow-sm'
+                    ? 'bg-white text-[var(--erp-primary)] shadow-sm'
                     : 'text-sky-100 hover:bg-white/10 hover:text-white'
                 }`}
               >
@@ -294,7 +325,7 @@ export function ErpLayout({ children }) {
                 {state.organization.businessName}
               </span>
               <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">/</span>
-              <span className="font-semibold text-[#0F4C81] dark:text-sky-300 truncate">
+              <span className="font-semibold text-[var(--erp-primary)] dark:text-sky-300 truncate">
                 {currentNav.label}
               </span>
             </div>
@@ -313,15 +344,23 @@ export function ErpLayout({ children }) {
             </button>
 
             {/* Profile Dropdown */}
-            <div className="relative">
+            <div className="relative" ref={profileRef}>
               <button
                 type="button"
                 onClick={() => setProfileOpen((o) => !o)}
                 className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
               >
-                <div className="w-7 h-7 rounded-full bg-[#0F4C81] text-white text-xs font-bold flex items-center justify-center">
-                  {state.adminProfile.avatarInitials}
-                </div>
+                {state.adminProfile.avatarUrl ? (
+                  <img
+                    src={state.adminProfile.avatarUrl}
+                    alt={state.adminProfile.name || 'Admin'}
+                    className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                  />
+                ) : (
+                  <div className="w-7 h-7 rounded-full bg-[var(--erp-primary)] text-white text-xs font-bold flex items-center justify-center">
+                    {state.adminProfile.avatarInitials}
+                  </div>
+                )}
                 <div className="hidden sm:block text-left">
                   <p className="text-xs font-semibold leading-tight">{state.adminProfile.name}</p>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">

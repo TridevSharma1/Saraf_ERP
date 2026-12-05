@@ -1,3 +1,5 @@
+'use client';
+
 import { StatusBadge } from './UiPrimitives';
 
 /**
@@ -50,7 +52,25 @@ export function ThesisDetailsView({ thesis }) {
         <p><strong>Degree Awarded Date:</strong> {thesis.degreeAwardedDate || 'Pending'}</p>
         <p><strong>Approval Date:</strong> {thesis.approvalDate || 'Pending'}</p>
         <p><strong>Year:</strong> {thesis.year}</p>
-        <p><strong>PDF File:</strong> {thesis.pdf || 'N/A'}</p>
+        <p>
+          <strong>PDF File:</strong>{' '}
+          {thesis.pdf ? (
+            thesis.pdf.startsWith('http') ? (
+              <a
+                href={thesis.pdf}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[#2E8B57] dark:text-emerald-300 underline font-medium"
+              >
+                {thesis.pdfName || 'View / Download PDF'}
+              </a>
+            ) : (
+              thesis.pdf
+            )
+          ) : (
+            'N/A'
+          )}
+        </p>
       </div>
 
       {/* Section 2: Chapters Tracking */}

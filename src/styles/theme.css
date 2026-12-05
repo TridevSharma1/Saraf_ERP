@@ -5,6 +5,7 @@
 :root {
   --erp-primary: #0F4C81;
   --erp-primary-hover: #0B3A63;
+  --erp-primary-soft: rgba(15, 76, 129, 0.1);
   --erp-secondary: #2E8B57;
   --erp-accent: #F4A300;
   --erp-bg: #F8FAFC;

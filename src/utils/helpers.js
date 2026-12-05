@@ -1,6 +1,8 @@
 /**
- * Utility helpers for sorting, filtering, formatting, and client-side mock exports.
+ * Utility helpers for sorting, filtering, formatting, and CSV/JSON exports.
  */
+
+export const PUBLICATION_TYPES = ['Scopus', 'Peer Reviewed Journals', 'ABDC Journals'];
 
 export function exportToCsv(filename, rows) {
   if (!rows || rows.length === 0) return;
