@@ -1,5 +1,7 @@
 'use client';
 
+import { StoredDocumentLink } from './StoredDocumentLink';
+import { ThesisDocumentsField } from './ThesisDocumentsField';
 import { StatusBadge } from './UiPrimitives';
 
 /**
@@ -13,10 +15,6 @@ export function ThesisDetailsView({ thesis }) {
   const rpPres = thesis.rpPresentations || [];
   const deliv = thesis.deliverables || {};
   const payments = thesis.payments || [];
-
-  const totalPaid = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-  const totalCharges = Number(thesis.totalCharges) || 0;
-  const balance = Math.max(0, totalCharges - totalPaid);
 
   const deliverableRows = [
     { label: 'Synopsis', data: deliv.synopsis },
@@ -53,17 +51,16 @@ export function ThesisDetailsView({ thesis }) {
         <p><strong>Approval Date:</strong> {thesis.approvalDate || 'Pending'}</p>
         <p><strong>Year:</strong> {thesis.year}</p>
         <p>
-          <strong>PDF File:</strong>{' '}
+          <strong>Document File:</strong>{' '}
           {thesis.pdf ? (
             thesis.pdf.startsWith('http') ? (
-              <a
-                href={thesis.pdf}
-                target="_blank"
-                rel="noreferrer"
+              <StoredDocumentLink
+                url={thesis.pdf}
+                publicId={thesis.pdfPublicId}
+                fileName={thesis.pdfName || 'thesis-document'}
+                label={thesis.pdfName || 'View / Download Document'}
                 className="text-[#2E8B57] dark:text-emerald-300 underline font-medium"
-              >
-                {thesis.pdfName || 'View / Download PDF'}
-              </a>
+              />
             ) : (
               thesis.pdf
             )
@@ -88,6 +85,7 @@ export function ThesisDetailsView({ thesis }) {
                   <th className="px-3 py-2 font-semibold">Draft (Staff)</th>
                   <th className="px-3 py-2 font-semibold">Final Draft (Staff)</th>
                   <th className="px-3 py-2 font-semibold">Delivered</th>
+                  <th className="px-3 py-2 font-semibold">Documents</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
@@ -99,6 +97,9 @@ export function ThesisDetailsView({ thesis }) {
                     <td className="px-3 py-2">{ch.finalDraftStaff || '—'}</td>
                     <td className="px-3 py-2">
                       <StatusBadge status={ch.delivered ? 'Delivered' : 'Pending'} />
+                    </td>
+                    <td className="px-3 py-2 min-w-[200px]">
+                      <ThesisDocumentsField documents={ch.documents} readOnly emptyText="—" />
                     </td>
                   </tr>
                 ))}
@@ -118,13 +119,41 @@ export function ThesisDetailsView({ thesis }) {
             <p className="text-xs text-slate-500">No RP publications recorded.</p>
           ) : (
             rpPubs.map((pub, i) => (
-              <div key={i} className="text-xs p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 space-y-0.5">
+              <div key={i} className="text-xs p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 space-y-1">
                 <p className="font-semibold">RP Publication-{i + 1}: {pub.title || '—'}</p>
                 <p className="text-slate-500">
                   Journal: {pub.journalName || '—'} | Date: {pub.publicationDate || '—'}
                 </p>
                 {pub.doiLink && (
                   <p className="text-[#0F4C81] dark:text-sky-300 truncate">DOI: {pub.doiLink}</p>
+                )}
+                {(pub.certificate?.url || pub.paper?.url) && (
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    {pub.certificate?.url && (
+                      <span>
+                        <strong>Certificate:</strong>{' '}
+                        <StoredDocumentLink
+                          url={pub.certificate.url}
+                          publicId={pub.certificate.publicId}
+                          fileName={pub.certificate.originalName || 'certificate.pdf'}
+                          label={pub.certificate.originalName || 'View Certificate'}
+                          className="text-[#0F4C81] dark:text-sky-300 underline font-medium"
+                        />
+                      </span>
+                    )}
+                    {pub.paper?.url && (
+                      <span>
+                        <strong>Paper:</strong>{' '}
+                        <StoredDocumentLink
+                          url={pub.paper.url}
+                          publicId={pub.paper.publicId}
+                          fileName={pub.paper.originalName || 'paper.pdf'}
+                          label={pub.paper.originalName || 'View Paper'}
+                          className="text-[#0F4C81] dark:text-sky-300 underline font-medium"
+                        />
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             ))
@@ -139,13 +168,41 @@ export function ThesisDetailsView({ thesis }) {
             <p className="text-xs text-slate-500">No RP presentations recorded.</p>
           ) : (
             rpPres.map((pres, i) => (
-              <div key={i} className="text-xs p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 space-y-0.5">
+              <div key={i} className="text-xs p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/50 space-y-1">
                 <p className="font-semibold">RP Presentation-{i + 1}: {pres.title || '—'}</p>
                 <p className="text-slate-500">
                   Institution: {pres.institutionName || '—'} | Date: {pres.conferenceDate || '—'}
                 </p>
                 {pres.doiLink && (
                   <p className="text-[#2E8B57] dark:text-emerald-300 truncate">DOI: {pres.doiLink}</p>
+                )}
+                {(pres.certificate?.url || pres.paper?.url) && (
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    {pres.certificate?.url && (
+                      <span>
+                        <strong>Certificate:</strong>{' '}
+                        <StoredDocumentLink
+                          url={pres.certificate.url}
+                          publicId={pres.certificate.publicId}
+                          fileName={pres.certificate.originalName || 'certificate.pdf'}
+                          label={pres.certificate.originalName || 'View Certificate'}
+                          className="text-[#2E8B57] dark:text-emerald-300 underline font-medium"
+                        />
+                      </span>
+                    )}
+                    {pres.paper?.url && (
+                      <span>
+                        <strong>Paper:</strong>{' '}
+                        <StoredDocumentLink
+                          url={pres.paper.url}
+                          publicId={pres.paper.publicId}
+                          fileName={pres.paper.originalName || 'paper.pdf'}
+                          label={pres.paper.originalName || 'View Paper'}
+                          className="text-[#2E8B57] dark:text-emerald-300 underline font-medium"
+                        />
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             ))
@@ -162,40 +219,22 @@ export function ThesisDetailsView({ thesis }) {
           {deliverableRows.map((row) => (
             <div
               key={row.label}
-              className="p-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-1"
+              className="p-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-1.5"
             >
               <p className="font-bold text-slate-800 dark:text-slate-100">{row.label}</p>
               <p className="text-slate-500">1st Draft: {row.data?.firstDraftStaff || '—'}</p>
               <p className="text-slate-500">Final Draft: {row.data?.finalDraftStaff || '—'}</p>
+              <div className="pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+                <ThesisDocumentsField documents={row.data?.documents} readOnly emptyText="No documents" />
+              </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Section 5: Charges & Payments */}
-      <div className="p-4 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-          <p>
-            <strong>Total Charges:</strong>{' '}
-            <span className="text-sm font-bold text-[#0F4C81] dark:text-sky-300">
-              ₹{totalCharges.toLocaleString('en-IN')}
-            </span>
-          </p>
-          <p>
-            <strong>Amount Paid:</strong>{' '}
-            <span className="text-sm font-bold text-[#2E8B57] dark:text-emerald-300">
-              ₹{totalPaid.toLocaleString('en-IN')}
-            </span>
-          </p>
-          <p>
-            <strong>Balance Due:</strong>{' '}
-            <span className="text-sm font-bold text-amber-600 dark:text-amber-300">
-              ₹{balance.toLocaleString('en-IN')}
-            </span>
-          </p>
-        </div>
-
-        {payments.length > 0 && (
+      {/* Section 5: Payments */}
+      {payments.length > 0 && (
+        <div className="p-4 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="text-slate-500 border-b border-slate-200 dark:border-slate-700">
@@ -218,8 +257,8 @@ export function ThesisDetailsView({ thesis }) {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Abstract & Remarks */}
       <div>

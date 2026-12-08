@@ -1,8 +1,7 @@
 import mongoose from 'mongoose';
 import { NextResponse } from 'next/server';
-import { logActivity } from './activityLogger';
-import { verifyAuth } from './auth';
-import { connectDb } from './db';
+import { computeFieldChanges, logActivity } from './activityLogger';
+import { authorizeRequest } from './auth';
 import { generateNextId } from './idGenerator';
 
 function buildIdQuery(id) {
@@ -21,12 +20,13 @@ function normalizeEntity(doc) {
   return obj;
 }
 
-export function createEntityCollectionHandlers(Model, idPrefix, label) {
+export function createEntityCollectionHandlers(Model, idPrefix, label, requiredPermissions = null) {
   async function GET(request) {
-    const { errorResponse } = verifyAuth(request);
+    const { errorResponse } = await authorizeRequest(request, {
+      permissions: requiredPermissions?.read || null
+    });
     if (errorResponse) return errorResponse;
     try {
-      await connectDb();
       const items = await Model.find().sort({ createdAt: -1 }).lean();
       return NextResponse.json({ items: items.map(normalizeEntity) });
     } catch (err) {
@@ -35,10 +35,11 @@ export function createEntityCollectionHandlers(Model, idPrefix, label) {
   }
 
   async function POST(request) {
-    const { admin, errorResponse } = verifyAuth(request);
+    const { user, errorResponse } = await authorizeRequest(request, {
+      permissions: requiredPermissions?.write || requiredPermissions || null
+    });
     if (errorResponse) return errorResponse;
     try {
-      await connectDb();
       const body = await request.json();
       const existing = await Model.find({}, 'id').lean();
       const id =
@@ -49,7 +50,13 @@ export function createEntityCollectionHandlers(Model, idPrefix, label) {
           1
         );
       const item = await Model.create({ ...body, id });
-      await logActivity(`Added ${label}: ${item.name || item.title || id}`, admin.name, 'create');
+      const sectionKey = `${label.toLowerCase()}s`.replace(/ys$/, 'ies');
+      await logActivity(`Added ${label}: ${item.name || item.title || id}`, user, 'create', {
+        section: sectionKey,
+        targetId: id,
+        targetTitle: item.name || item.title || id,
+        changes: computeFieldChanges({}, item.toObject())
+      });
       return NextResponse.json({ item: normalizeEntity(item) }, { status: 201 });
     } catch (err) {
       return NextResponse.json({ error: err.message }, { status: 400 });
@@ -59,12 +66,13 @@ export function createEntityCollectionHandlers(Model, idPrefix, label) {
   return { GET, POST };
 }
 
-export function createEntityItemHandlers(Model, label) {
+export function createEntityItemHandlers(Model, label, requiredPermissions = null) {
   async function PUT(request, context) {
-    const { admin, errorResponse } = verifyAuth(request);
+    const { user, errorResponse } = await authorizeRequest(request, {
+      permissions: requiredPermissions?.write || requiredPermissions || null
+    });
     if (errorResponse) return errorResponse;
     try {
-      await connectDb();
       const { id: rawId } = await context.params;
       const id = decodeURIComponent(rawId);
       const body = await request.json();
@@ -75,6 +83,11 @@ export function createEntityItemHandlers(Model, label) {
       delete updates.createdAt;
       delete updates.updatedAt;
 
+      const previousItem = await Model.findOne(buildIdQuery(id)).lean();
+      if (!previousItem) {
+        return NextResponse.json({ error: `${label} not found.` }, { status: 404 });
+      }
+
       const item = await Model.findOneAndUpdate(buildIdQuery(id), updates, {
         new: true,
         runValidators: true
@@ -83,7 +96,14 @@ export function createEntityItemHandlers(Model, label) {
         return NextResponse.json({ error: `${label} not found.` }, { status: 404 });
       }
 
-      await logActivity(`Updated ${label} ${id}`, admin.name, 'update');
+      const sectionKey = `${label.toLowerCase()}s`.replace(/ys$/, 'ies');
+      const changes = computeFieldChanges(previousItem, item.toObject());
+      await logActivity(`Updated ${label} ${id}`, user, 'update', {
+        section: sectionKey,
+        targetId: item.id || id,
+        targetTitle: item.name || item.title || id,
+        changes
+      });
       return NextResponse.json({ item: normalizeEntity(item) });
     } catch (err) {
       return NextResponse.json({ error: err.message }, { status: 400 });
@@ -91,10 +111,11 @@ export function createEntityItemHandlers(Model, label) {
   }
 
   async function DELETE(request, context) {
-    const { admin, errorResponse } = verifyAuth(request);
+    const { user, errorResponse } = await authorizeRequest(request, {
+      permissions: requiredPermissions?.write || requiredPermissions || null
+    });
     if (errorResponse) return errorResponse;
     try {
-      await connectDb();
       const { id: rawId } = await context.params;
       const id = decodeURIComponent(rawId);
       const item = await Model.findOneAndDelete(buildIdQuery(id));
@@ -102,7 +123,12 @@ export function createEntityItemHandlers(Model, label) {
         return NextResponse.json({ error: `${label} not found.` }, { status: 404 });
       }
 
-      await logActivity(`Deleted ${label} ${id}`, admin.name, 'delete');
+      const sectionKey = `${label.toLowerCase()}s`.replace(/ys$/, 'ies');
+      await logActivity(`Deleted ${label} ${id}`, user, 'delete', {
+        section: sectionKey,
+        targetId: item.id || id,
+        targetTitle: item.name || item.title || id
+      });
       return NextResponse.json({ ok: true });
     } catch (err) {
       return NextResponse.json({ error: err.message }, { status: 500 });

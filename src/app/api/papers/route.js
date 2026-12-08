@@ -1,16 +1,16 @@
 import { NextResponse } from 'next/server';
-import { logActivity } from '@/lib/server/activityLogger';
-import { verifyAuth } from '@/lib/server/auth';
-import { connectDb } from '@/lib/server/db';
+import { computeFieldChanges, logActivity } from '@/lib/server/activityLogger';
+import { authorizeRequest } from '@/lib/server/auth';
 import { generateNextId } from '@/lib/server/idGenerator';
 import { ResearchPaper } from '@/lib/server/models/ResearchPaper';
 
 export async function GET(request) {
-  const { errorResponse } = verifyAuth(request);
+  const { errorResponse } = await authorizeRequest(request, {
+    permissions: ['papers', 'published-papers', 'dashboard']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const papers = await ResearchPaper.find().sort({ createdAt: -1 }).lean();
     return NextResponse.json({ papers });
   } catch (err) {
@@ -19,11 +19,12 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { admin, errorResponse } = verifyAuth(request);
+  const { user, errorResponse } = await authorizeRequest(request, {
+    permissions: ['papers', 'published-papers']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const body = await request.json();
     const existing = await ResearchPaper.find({}, 'paperId').lean();
     const yearPrefix = new Date().getFullYear();
@@ -44,7 +45,12 @@ export async function POST(request) {
       year
     });
 
-    await logActivity(`Added Research Paper ${paperId}`, admin.name, 'create');
+    await logActivity(`Added Research Paper ${paperId}`, user, 'create', {
+      section: 'papers',
+      targetId: paperId,
+      targetTitle: paper.title,
+      changes: computeFieldChanges({}, paper.toObject())
+    });
     return NextResponse.json({ paper }, { status: 201 });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 400 });

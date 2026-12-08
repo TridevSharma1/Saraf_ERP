@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
-import { verifyAuth } from '@/lib/server/auth';
+import { logActivity } from '@/lib/server/activityLogger';
+import { authorizeRequest } from '@/lib/server/auth';
 import { uploadBufferToCloudinary } from '@/lib/server/cloudinary';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
 export async function POST(request) {
-  const { errorResponse } = verifyAuth(request);
+  const { user, errorResponse } = await authorizeRequest(request);
   if (errorResponse) return errorResponse;
 
   try {
@@ -23,6 +24,13 @@ export async function POST(request) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const result = await uploadBufferToCloudinary(buffer, file.name || 'document', folder);
+
+    await logActivity(`Uploaded file "${result.originalName}"`, user, 'upload', {
+      section: 'upload',
+      targetId: result.publicId || '',
+      targetTitle: result.originalName,
+      details: `Folder: ${folder}`
+    });
 
     return NextResponse.json(result);
   } catch (err) {

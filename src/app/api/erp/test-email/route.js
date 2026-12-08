@@ -1,21 +1,21 @@
 import { NextResponse } from 'next/server';
 import { logActivity } from '@/lib/server/activityLogger';
-import { verifyAuth } from '@/lib/server/auth';
-import { connectDb } from '@/lib/server/db';
+import { authorizeRequest } from '@/lib/server/auth';
 import { sendMail } from '@/lib/server/mailer';
 
 export async function POST(request) {
-  const { admin, errorResponse } = verifyAuth(request);
+  const { user, errorResponse } = await authorizeRequest(request, {
+    permissions: ['settings']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const body = await request.json();
-    const to = body.to || admin.email;
+    const to = body.to || user.email;
     const result = await sendMail({
       to,
       subject: 'Saraf Academy Research ERP — Email Configuration Verified',
-      text: `Hello,\n\nThis is a verification email from Saraf Academy Research ERP confirming your SMTP settings are working properly.\n\nSent at: ${new Date().toISOString()}`
+      text: `Hello,\n\nThis is a verification email from Saraf Academy Research ERP confirming your email settings are working properly.\n\nSent at: ${new Date().toISOString()}`
     });
 
     if (!result.sent) {
@@ -25,7 +25,11 @@ export async function POST(request) {
       );
     }
 
-    await logActivity(`Sent test email to ${to}`, admin.name, 'update');
+    await logActivity(`Sent test email to ${to}`, user, 'update', {
+      section: 'settings',
+      targetId: 'email',
+      targetTitle: to
+    });
     return NextResponse.json({ ok: true, message: `Test email sent to ${to}` });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { verifyAuth } from '@/lib/server/auth';
-import { connectDb } from '@/lib/server/db';
+import { authorizeRequest } from '@/lib/server/auth';
 import {
   Category,
   Department,
@@ -13,11 +12,12 @@ import { ResearchPaper } from '@/lib/server/models/ResearchPaper';
 import { Thesis } from '@/lib/server/models/Thesis';
 
 export async function GET(request) {
-  const { errorResponse } = verifyAuth(request);
+  const { errorResponse } = await authorizeRequest(request, {
+    permissions: ['settings']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const [papers, theses, researchers, categories, departments, universities, journals, organization] =
       await Promise.all([
         ResearchPaper.find().lean(),

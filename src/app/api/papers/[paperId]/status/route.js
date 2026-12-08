@@ -1,16 +1,16 @@
 import { NextResponse } from 'next/server';
-import { logActivity } from '@/lib/server/activityLogger';
-import { verifyAuth } from '@/lib/server/auth';
-import { connectDb } from '@/lib/server/db';
+import { computeFieldChanges, logActivity } from '@/lib/server/activityLogger';
+import { authorizeRequest } from '@/lib/server/auth';
 import { sendMail } from '@/lib/server/mailer';
 import { ResearchPaper } from '@/lib/server/models/ResearchPaper';
 
 export async function PATCH(request, context) {
-  const { admin, errorResponse } = verifyAuth(request);
+  const { user, errorResponse } = await authorizeRequest(request, {
+    permissions: ['papers', 'published-papers']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const { paperId } = await context.params;
     const { status, remarks } = await request.json();
     const paper = await ResearchPaper.findOne({ paperId });
@@ -18,6 +18,7 @@ export async function PATCH(request, context) {
       return NextResponse.json({ error: 'Research paper not found.' }, { status: 404 });
     }
 
+    const previousObj = paper.toObject();
     paper.status = status;
     if (remarks !== undefined) paper.remarks = remarks;
     if (status === 'Published') {
@@ -28,8 +29,14 @@ export async function PATCH(request, context) {
 
     await logActivity(
       `Marked Paper ${paperId} as ${status}`,
-      admin.name,
-      status === 'Rejected' ? 'reject' : 'approve'
+      user,
+      status === 'Rejected' ? 'reject' : 'approve',
+      {
+        section: 'papers',
+        targetId: paper.paperId || paperId,
+        targetTitle: paper.title,
+        changes: computeFieldChanges(previousObj, paper.toObject())
+      }
     );
 
     if (paper.email) {

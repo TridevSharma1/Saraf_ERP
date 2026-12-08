@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { useErp } from '../hooks/useErp';
+import { getDocumentType } from '../utils/helpers';
 import { Icon } from './Icons';
+import { StoredDocumentLink } from './StoredDocumentLink';
+import { ThesisDocumentsField } from './ThesisDocumentsField';
 import { Modal } from './UiPrimitives';
 
 function createDefaultChapters(count = 5) {
@@ -11,16 +14,17 @@ function createDefaultChapters(count = 5) {
     staffName: '',
     firstDraftStaff: '',
     finalDraftStaff: '',
-    delivered: false
+    delivered: false,
+    documents: []
   }));
 }
 
 function defaultDeliverables() {
   return {
-    synopsis: { firstDraftStaff: '', finalDraftStaff: '' },
-    thesisDoc: { firstDraftStaff: '', finalDraftStaff: '' },
-    thesisForPrint: { firstDraftStaff: '', finalDraftStaff: '' },
-    ppt: { firstDraftStaff: '', finalDraftStaff: '' }
+    synopsis: { firstDraftStaff: '', finalDraftStaff: '', documents: [] },
+    thesisDoc: { firstDraftStaff: '', finalDraftStaff: '', documents: [] },
+    thesisForPrint: { firstDraftStaff: '', finalDraftStaff: '', documents: [] },
+    ppt: { firstDraftStaff: '', finalDraftStaff: '', documents: [] }
   };
 }
 
@@ -41,12 +45,12 @@ function buildInitialThesis(initialThesis, state) {
     totalChapters: 5,
     chapters: createDefaultChapters(5),
     rpPublications: [
-      { title: '', publicationDate: '', journalName: '', doiLink: '' },
-      { title: '', publicationDate: '', journalName: '', doiLink: '' }
+      { title: '', publicationDate: '', journalName: '', doiLink: '', certificate: null, paper: null },
+      { title: '', publicationDate: '', journalName: '', doiLink: '', certificate: null, paper: null }
     ],
     rpPresentations: [
-      { title: '', conferenceDate: '', institutionName: '', doiLink: '' },
-      { title: '', conferenceDate: '', institutionName: '', doiLink: '' }
+      { title: '', conferenceDate: '', institutionName: '', doiLink: '', certificate: null, paper: null },
+      { title: '', conferenceDate: '', institutionName: '', doiLink: '', certificate: null, paper: null }
     ],
     deliverables: defaultDeliverables(),
     degreeAwardedDate: '',
@@ -70,15 +74,38 @@ function buildInitialThesis(initialThesis, state) {
     ...base,
     ...initialThesis,
     chapters: initialThesis.chapters?.length
-      ? initialThesis.chapters
+      ? initialThesis.chapters.map((ch) => ({
+          ...ch,
+          documents: Array.isArray(ch.documents) ? ch.documents : []
+        }))
       : createDefaultChapters(initialThesis.totalChapters || 5),
-    rpPublications: initialThesis.rpPublications?.length ? initialThesis.rpPublications : base.rpPublications,
-    rpPresentations: initialThesis.rpPresentations?.length ? initialThesis.rpPresentations : base.rpPresentations,
+    rpPublications: initialThesis.rpPublications?.length
+      ? initialThesis.rpPublications.map((p) => ({ certificate: null, paper: null, ...p }))
+      : base.rpPublications,
+    rpPresentations: initialThesis.rpPresentations?.length
+      ? initialThesis.rpPresentations.map((p) => ({ certificate: null, paper: null, ...p }))
+      : base.rpPresentations,
     deliverables: {
-      synopsis: { ...base.deliverables.synopsis, ...(deliv.synopsis || {}) },
-      thesisDoc: { ...base.deliverables.thesisDoc, ...(deliv.thesisDoc || {}) },
-      thesisForPrint: { ...base.deliverables.thesisForPrint, ...(deliv.thesisForPrint || {}) },
-      ppt: { ...base.deliverables.ppt, ...(deliv.ppt || {}) }
+      synopsis: {
+        ...base.deliverables.synopsis,
+        ...(deliv.synopsis || {}),
+        documents: Array.isArray(deliv.synopsis?.documents) ? deliv.synopsis.documents : []
+      },
+      thesisDoc: {
+        ...base.deliverables.thesisDoc,
+        ...(deliv.thesisDoc || {}),
+        documents: Array.isArray(deliv.thesisDoc?.documents) ? deliv.thesisDoc.documents : []
+      },
+      thesisForPrint: {
+        ...base.deliverables.thesisForPrint,
+        ...(deliv.thesisForPrint || {}),
+        documents: Array.isArray(deliv.thesisForPrint?.documents) ? deliv.thesisForPrint.documents : []
+      },
+      ppt: {
+        ...base.deliverables.ppt,
+        ...(deliv.ppt || {}),
+        documents: Array.isArray(deliv.ppt?.documents) ? deliv.ppt.documents : []
+      }
     },
     payments: initialThesis.payments?.length ? initialThesis.payments : base.payments
   };
@@ -97,9 +124,11 @@ function ThesisFormContent({ initialThesis, onClose }) {
   const [activeTab, setActiveTab] = useState('basic');
   const [formData, setFormData] = useState(() => buildInitialThesis(initialThesis, state));
   const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [uploadingTargets, setUploadingTargets] = useState({});
   const [saving, setSaving] = useState(false);
 
   const editingId = initialThesis?.thesisId || null;
+  const isAnyDocUploading = Object.values(uploadingTargets).some(Boolean);
 
   const universityOptions = mergeOptions(state.universities || [], formData.university);
   const departmentOptions = mergeOptions(state.departments || [], formData.department);
@@ -158,7 +187,8 @@ function ThesisFormContent({ initialThesis, onClose }) {
             staffName: '',
             firstDraftStaff: '',
             finalDraftStaff: '',
-            delivered: false
+            delivered: false,
+            documents: []
           }
         ]
       };
@@ -170,6 +200,166 @@ function ThesisFormContent({ initialThesis, onClose }) {
       const next = prev.chapters.filter((_, i) => i !== index);
       return { ...prev, totalChapters: next.length, chapters: next };
     });
+  };
+
+  const uploadMultipleDocuments = async (targetKey, fileList, folder, appendDocs) => {
+    const selected = Array.from(fileList || []);
+    if (selected.length === 0) return;
+
+    setUploadingTargets((prev) => ({ ...prev, [targetKey]: true }));
+    try {
+      const results = await Promise.allSettled(selected.map((file) => uploadDocument(file, folder)));
+      const newDocs = results
+        .filter((res) => res.status === 'fulfilled' && res.value?.url)
+        .map((res) => ({
+          url: res.value.url,
+          publicId: res.value.publicId,
+          originalName: res.value.originalName,
+          fileType: getDocumentType(res.value.originalName),
+          uploadedAt: new Date().toISOString()
+        }));
+
+      if (newDocs.length > 0) {
+        appendDocs(newDocs);
+      }
+    } finally {
+      setUploadingTargets((prev) => ({ ...prev, [targetKey]: false }));
+    }
+  };
+
+  const handleChapterDocsUpload = (chapterIdx, fileList) => {
+    uploadMultipleDocuments(
+      `chapter-${chapterIdx}`,
+      fileList,
+      'saraf-erp/theses/chapters',
+      (newDocs) => {
+        setFormData((prev) => ({
+          ...prev,
+          chapters: prev.chapters.map((ch, i) =>
+            i === chapterIdx ? { ...ch, documents: [...(ch.documents || []), ...newDocs] } : ch
+          )
+        }));
+      }
+    );
+  };
+
+  const removeChapterDocument = (chapterIdx, docIdx) => {
+    setFormData((prev) => ({
+      ...prev,
+      chapters: prev.chapters.map((ch, i) =>
+        i === chapterIdx
+          ? { ...ch, documents: (ch.documents || []).filter((_, dIdx) => dIdx !== docIdx) }
+          : ch
+      )
+    }));
+  };
+
+  const handleRpFileUpload = async (listKey, index, field, file) => {
+    if (!file) return;
+    const isCert = field === 'certificate';
+    const targetKey = `${listKey}-${index}-${field}`;
+    setUploadingTargets((prev) => ({ ...prev, [targetKey]: true }));
+    try {
+      const folder = isCert ? 'saraf-erp/theses/certificates' : 'saraf-erp/theses/rp-papers';
+      const uploaded = await uploadDocument(file, folder);
+      const docPayload = {
+        url: uploaded.url,
+        publicId: uploaded.publicId,
+        originalName: uploaded.originalName,
+        fileType: getDocumentType(uploaded.originalName),
+        uploadedAt: new Date().toISOString()
+      };
+      updateRpItem(listKey, index, field, docPayload);
+    } catch {
+      // Toast handled in context
+    } finally {
+      setUploadingTargets((prev) => ({ ...prev, [targetKey]: false }));
+    }
+  };
+
+  const renderRpAttachmentSlot = (listKey, index, item, field, label) => {
+    const targetKey = `${listKey}-${index}-${field}`;
+    const isUploading = Boolean(uploadingTargets[targetKey]);
+    const doc = item?.[field];
+    const hasDoc = Boolean(doc?.url);
+
+    return (
+      <div className="flex flex-wrap items-center gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+        <label
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-dashed border-[#0F4C81]/50 dark:border-sky-500/50 bg-[#0F4C81]/5 dark:bg-sky-950/30 text-[11px] font-semibold text-[var(--erp-primary)] dark:text-sky-300 hover:bg-[#0F4C81]/10 transition ${
+            isUploading ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
+          }`}
+        >
+          <Icon name="plus" className="w-3 h-3" />
+          <span>{isUploading ? 'Uploading...' : label}</span>
+          <input
+            type="file"
+            disabled={isUploading}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleRpFileUpload(listKey, index, field, file);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+        </label>
+
+        {hasDoc ? (
+          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] max-w-full">
+            <StoredDocumentLink
+              url={doc.url}
+              publicId={doc.publicId}
+              fileName={doc.originalName || label}
+              label={doc.originalName || 'View File'}
+              className="text-[#2E8B57] dark:text-emerald-300 underline font-medium truncate max-w-[160px]"
+            />
+            <button
+              type="button"
+              onClick={() => updateRpItem(listKey, index, field, null)}
+              title={`Remove ${field}`}
+              className="p-0.5 rounded text-slate-400 hover:text-rose-600"
+            >
+              <Icon name="x" className="w-3 h-3" />
+            </button>
+          </div>
+        ) : (
+          <span className="text-[11px] text-slate-400">No file uploaded</span>
+        )}
+      </div>
+    );
+  };
+
+  const handleDeliverableDocsUpload = (docKey, fileList) => {
+    uploadMultipleDocuments(
+      `deliverable-${docKey}`,
+      fileList,
+      'saraf-erp/theses/deliverables',
+      (newDocs) => {
+        setFormData((prev) => ({
+          ...prev,
+          deliverables: {
+            ...prev.deliverables,
+            [docKey]: {
+              ...(prev.deliverables?.[docKey] || {}),
+              documents: [...(prev.deliverables?.[docKey]?.documents || []), ...newDocs]
+            }
+          }
+        }));
+      }
+    );
+  };
+
+  const removeDeliverableDocument = (docKey, docIdx) => {
+    setFormData((prev) => ({
+      ...prev,
+      deliverables: {
+        ...prev.deliverables,
+        [docKey]: {
+          ...(prev.deliverables?.[docKey] || {}),
+          documents: (prev.deliverables?.[docKey]?.documents || []).filter((_, dIdx) => dIdx !== docIdx)
+        }
+      }
+    }));
   };
 
   const updateRpItem = (listKey, index, field, value) => {
@@ -434,25 +624,23 @@ function ThesisFormContent({ initialThesis, onClose }) {
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold mb-1">Thesis PDF (Cloudinary Upload)</label>
+            <label className="block text-xs font-semibold mb-1">Thesis Document</label>
             <div className="flex flex-wrap items-center gap-3">
               <input
                 type="file"
-                accept=".pdf,application/pdf"
                 disabled={uploadingPdf}
                 onChange={handlePdfUpload}
                 className="text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#2E8B57]/10 file:text-[#2E8B57] hover:file:bg-[#2E8B57]/20 cursor-pointer"
               />
-              {uploadingPdf && <span className="text-xs text-amber-600 font-medium">Uploading PDF...</span>}
+              {uploadingPdf && <span className="text-xs text-amber-600 font-medium">Uploading document...</span>}
               {formData.pdf && !uploadingPdf && (
-                <a
-                  href={formData.pdf}
-                  target="_blank"
-                  rel="noreferrer"
+                <StoredDocumentLink
+                  url={formData.pdf}
+                  publicId={formData.pdfPublicId}
+                  fileName={formData.pdfName || 'thesis-document'}
+                  label={formData.pdfName || 'View Uploaded Document'}
                   className="text-xs text-[#2E8B57] dark:text-emerald-300 underline font-medium"
-                >
-                  {formData.pdfName || 'View Uploaded PDF'}
-                </a>
+                />
               )}
             </div>
           </div>
@@ -473,55 +661,67 @@ function ThesisFormContent({ initialThesis, onClose }) {
               <Icon name="plus" className="w-3.5 h-3.5" /> Add Chapter
             </button>
           </div>
-          <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+          <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
             {formData.chapters.map((ch, idx) => (
               <div
                 key={idx}
-                className="grid grid-cols-1 sm:grid-cols-5 gap-2 p-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 items-center"
+                className="p-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 space-y-2.5"
               >
-                <input
-                  value={ch.chapterName}
-                  onChange={(e) => updateChapter(idx, 'chapterName', e.target.value)}
-                  placeholder={`Chapter ${idx + 1}`}
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold"
-                />
-                <input
-                  value={ch.staffName}
-                  onChange={(e) => updateChapter(idx, 'staffName', e.target.value)}
-                  placeholder="Name of Staff"
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                />
-                <input
-                  value={ch.firstDraftStaff}
-                  onChange={(e) => updateChapter(idx, 'firstDraftStaff', e.target.value)}
-                  placeholder={`${idx + 1}st/nd Draft (Staff)`}
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                />
-                <input
-                  value={ch.finalDraftStaff}
-                  onChange={(e) => updateChapter(idx, 'finalDraftStaff', e.target.value)}
-                  placeholder="Final Draft (Staff)"
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                />
-                <div className="flex items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(ch.delivered)}
-                      onChange={(e) => updateChapter(idx, 'delivered', e.target.checked)}
-                    />
-                    Delivered
-                  </label>
-                  {formData.chapters.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeChapter(idx)}
-                      className="p-1 text-rose-600 hover:bg-rose-50 rounded"
-                      title="Remove chapter"
-                    >
-                      <Icon name="trash" className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center">
+                  <input
+                    value={ch.chapterName}
+                    onChange={(e) => updateChapter(idx, 'chapterName', e.target.value)}
+                    placeholder={`Chapter ${idx + 1}`}
+                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold"
+                  />
+                  <input
+                    value={ch.staffName}
+                    onChange={(e) => updateChapter(idx, 'staffName', e.target.value)}
+                    placeholder="Name of Staff"
+                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                  />
+                  <input
+                    value={ch.firstDraftStaff}
+                    onChange={(e) => updateChapter(idx, 'firstDraftStaff', e.target.value)}
+                    placeholder={`${idx + 1}st/nd Draft (Staff)`}
+                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                  />
+                  <input
+                    value={ch.finalDraftStaff}
+                    onChange={(e) => updateChapter(idx, 'finalDraftStaff', e.target.value)}
+                    placeholder="Final Draft (Staff)"
+                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(ch.delivered)}
+                        onChange={(e) => updateChapter(idx, 'delivered', e.target.checked)}
+                      />
+                      Delivered
+                    </label>
+                    {formData.chapters.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeChapter(idx)}
+                        className="p-1 text-rose-600 hover:bg-rose-50 rounded"
+                        title="Remove chapter"
+                      >
+                        <Icon name="trash" className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80">
+                  <ThesisDocumentsField
+                    documents={ch.documents}
+                    uploadLabel="Upload Documents (Multiple)"
+                    uploading={Boolean(uploadingTargets[`chapter-${idx}`])}
+                    onFilesSelected={(files) => handleChapterDocsUpload(idx, files)}
+                    onRemove={(docIdx) => removeChapterDocument(idx, docIdx)}
+                  />
                 </div>
               </div>
             ))}
@@ -539,32 +739,50 @@ function ThesisFormContent({ initialThesis, onClose }) {
               {formData.rpPublications.map((pub, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-1 sm:grid-cols-4 gap-2 p-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40"
+                  className="p-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 space-y-2.5"
                 >
-                  <input
-                    value={pub.title}
-                    onChange={(e) => updateRpItem('rpPublications', idx, 'title', e.target.value)}
-                    placeholder={`RP Publication-${idx + 1} Title`}
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                  />
-                  <input
-                    type="date"
-                    value={pub.publicationDate}
-                    onChange={(e) => updateRpItem('rpPublications', idx, 'publicationDate', e.target.value)}
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                  />
-                  <input
-                    value={pub.journalName}
-                    onChange={(e) => updateRpItem('rpPublications', idx, 'journalName', e.target.value)}
-                    placeholder="Journal Name"
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                  />
-                  <input
-                    value={pub.doiLink}
-                    onChange={(e) => updateRpItem('rpPublications', idx, 'doiLink', e.target.value)}
-                    placeholder="Link (DOI)"
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input
+                      value={pub.title}
+                      onChange={(e) => updateRpItem('rpPublications', idx, 'title', e.target.value)}
+                      placeholder={`RP Publication-${idx + 1} Title`}
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                    <input
+                      type="date"
+                      value={pub.publicationDate}
+                      onChange={(e) => updateRpItem('rpPublications', idx, 'publicationDate', e.target.value)}
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                    <input
+                      value={pub.journalName}
+                      onChange={(e) => updateRpItem('rpPublications', idx, 'journalName', e.target.value)}
+                      placeholder="Journal Name"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                    <input
+                      value={pub.doiLink}
+                      onChange={(e) => updateRpItem('rpPublications', idx, 'doiLink', e.target.value)}
+                      placeholder="Link (DOI)"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {renderRpAttachmentSlot(
+                      'rpPublications',
+                      idx,
+                      pub,
+                      'certificate',
+                      'Upload Certificate'
+                    )}
+                    {renderRpAttachmentSlot(
+                      'rpPublications',
+                      idx,
+                      pub,
+                      'paper',
+                      'Upload Paper'
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -578,32 +796,50 @@ function ThesisFormContent({ initialThesis, onClose }) {
               {formData.rpPresentations.map((pres, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-1 sm:grid-cols-4 gap-2 p-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40"
+                  className="p-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 space-y-2.5"
                 >
-                  <input
-                    value={pres.title}
-                    onChange={(e) => updateRpItem('rpPresentations', idx, 'title', e.target.value)}
-                    placeholder={`RP Presentation-${idx + 1} Title`}
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                  />
-                  <input
-                    type="date"
-                    value={pres.conferenceDate}
-                    onChange={(e) => updateRpItem('rpPresentations', idx, 'conferenceDate', e.target.value)}
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                  />
-                  <input
-                    value={pres.institutionName}
-                    onChange={(e) => updateRpItem('rpPresentations', idx, 'institutionName', e.target.value)}
-                    placeholder="Institution Name"
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                  />
-                  <input
-                    value={pres.doiLink}
-                    onChange={(e) => updateRpItem('rpPresentations', idx, 'doiLink', e.target.value)}
-                    placeholder="Link (DOI)"
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input
+                      value={pres.title}
+                      onChange={(e) => updateRpItem('rpPresentations', idx, 'title', e.target.value)}
+                      placeholder={`RP Presentation-${idx + 1} Title`}
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                    <input
+                      type="date"
+                      value={pres.conferenceDate}
+                      onChange={(e) => updateRpItem('rpPresentations', idx, 'conferenceDate', e.target.value)}
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                    <input
+                      value={pres.institutionName}
+                      onChange={(e) => updateRpItem('rpPresentations', idx, 'institutionName', e.target.value)}
+                      placeholder="Institution Name"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                    <input
+                      value={pres.doiLink}
+                      onChange={(e) => updateRpItem('rpPresentations', idx, 'doiLink', e.target.value)}
+                      placeholder="Link (DOI)"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {renderRpAttachmentSlot(
+                      'rpPresentations',
+                      idx,
+                      pres,
+                      'certificate',
+                      'Upload Certificate'
+                    )}
+                    {renderRpAttachmentSlot(
+                      'rpPresentations',
+                      idx,
+                      pres,
+                      'paper',
+                      'Upload Paper'
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -641,6 +877,15 @@ function ThesisFormContent({ initialThesis, onClose }) {
                       onChange={(e) => updateDeliverable(d.key, 'finalDraftStaff', e.target.value)}
                       placeholder="Final draft (Staff)"
                       className="px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+                    />
+                  </div>
+                  <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-700/80">
+                    <ThesisDocumentsField
+                      documents={formData.deliverables?.[d.key]?.documents}
+                      uploadLabel="Upload Documents (Multiple)"
+                      uploading={Boolean(uploadingTargets[`deliverable-${d.key}`])}
+                      onFilesSelected={(files) => handleDeliverableDocsUpload(d.key, files)}
+                      onRemove={(docIdx) => removeDeliverableDocument(d.key, docIdx)}
                     />
                   </div>
                 </div>
@@ -754,7 +999,7 @@ function ThesisFormContent({ initialThesis, onClose }) {
         </button>
         <button
           type="submit"
-          disabled={saving || uploadingPdf}
+          disabled={saving || uploadingPdf || isAnyDocUploading}
           className="px-5 py-2 rounded-lg bg-[#2E8B57] hover:bg-[#246e44] disabled:opacity-60 text-white font-medium"
         >
           {saving ? 'Saving...' : editingId ? 'Update Thesis' : 'Submit Thesis'}

@@ -1,5 +1,6 @@
 'use client';
 
+import { StoredDocumentLink } from './StoredDocumentLink';
 import { StatusBadge } from './UiPrimitives';
 
 /**
@@ -42,17 +43,16 @@ export function PaperDetailsView({ paper }) {
         <p><strong>Email:</strong> {paper.email}</p>
         <p><strong>Phone:</strong> {paper.phone || '—'}</p>
         <p>
-          <strong>PDF File:</strong>{' '}
+          <strong>Document File:</strong>{' '}
           {paper.paperPdf ? (
             paper.paperPdf.startsWith('http') ? (
-              <a
-                href={paper.paperPdf}
-                target="_blank"
-                rel="noreferrer"
+              <StoredDocumentLink
+                url={paper.paperPdf}
+                publicId={paper.paperPdfPublicId}
+                fileName={paper.paperPdfName || 'paper-document'}
+                label={paper.paperPdfName || 'View / Download Document'}
                 className="text-[#0F4C81] dark:text-sky-300 underline font-medium"
-              >
-                {paper.paperPdfName || 'View / Download PDF'}
-              </a>
+              />
             ) : (
               paper.paperPdf
             )

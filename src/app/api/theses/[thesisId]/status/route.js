@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
-import { logActivity } from '@/lib/server/activityLogger';
-import { verifyAuth } from '@/lib/server/auth';
-import { connectDb } from '@/lib/server/db';
+import { computeFieldChanges, logActivity } from '@/lib/server/activityLogger';
+import { authorizeRequest } from '@/lib/server/auth';
 import { Thesis } from '@/lib/server/models/Thesis';
 
 export async function PATCH(request, context) {
-  const { admin, errorResponse } = verifyAuth(request);
+  const { user, errorResponse } = await authorizeRequest(request, {
+    permissions: ['theses', 'published-theses']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const { thesisId } = await context.params;
     const { status, remarks } = await request.json();
     const thesis = await Thesis.findOne({ thesisId });
@@ -17,6 +17,7 @@ export async function PATCH(request, context) {
       return NextResponse.json({ error: 'Thesis not found.' }, { status: 404 });
     }
 
+    const previousObj = thesis.toObject();
     thesis.status = status;
     if (remarks !== undefined) thesis.remarks = remarks;
     if (status === 'Approved' || status === 'Published') {
@@ -26,8 +27,14 @@ export async function PATCH(request, context) {
 
     await logActivity(
       `Marked Thesis ${thesisId} as ${status}`,
-      admin.name,
-      status === 'Rejected' ? 'reject' : 'approve'
+      user,
+      status === 'Rejected' ? 'reject' : 'approve',
+      {
+        section: 'theses',
+        targetId: thesis.thesisId || thesisId,
+        targetTitle: thesis.title,
+        changes: computeFieldChanges(previousObj, thesis.toObject())
+      }
     );
     return NextResponse.json({ thesis });
   } catch (err) {

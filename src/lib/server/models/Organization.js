@@ -15,7 +15,9 @@ const organizationSchema = new mongoose.Schema(
     phone: { type: String, default: '+91 98198 18171' },
     email: { type: String, default: 'ajayacademy@gmail.com' },
     primaryColor: { type: String, default: '#0F4C81' },
-    darkMode: { type: Boolean, default: false }
+    darkMode: { type: Boolean, default: false },
+    logoUrl: { type: String, default: '' },
+    logoPublicId: { type: String, default: '' }
   },
   { timestamps: true }
 );

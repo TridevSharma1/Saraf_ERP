@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiService, getAuthToken, setAuthToken } from '../services/apiService';
 import { exportToJson } from '../utils/helpers';
+import { getDefaultAllowedPage, hasSectionPermission, isAdminUser } from '../utils/permissions';
 import { ErpContext } from './erpContextInstance';
 
 const INITIAL_STATE = {
@@ -13,6 +14,7 @@ const INITIAL_STATE = {
   departments: [],
   universities: [],
   journals: [],
+  staff: [],
   organization: {
     projectName: 'Saraf Academy Research ERP',
     clientName: 'Ajay Saraf',
@@ -23,7 +25,9 @@ const INITIAL_STATE = {
     phone: '',
     email: '',
     primaryColor: '#0F4C81',
-    darkMode: false
+    darkMode: false,
+    logoUrl: '',
+    logoPublicId: ''
   },
   adminProfile: {
     name: '',
@@ -61,6 +65,8 @@ export function ErpProvider({ children }) {
   const [state, setState] = useState(INITIAL_STATE);
   const [activePage, setActivePage] = useState('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
+  const [staffTab, setStaffTab] = useState('directory');
+  const [staffHistoryFilter, setStaffHistoryFilter] = useState('');
   const [toasts, setToasts] = useState([]);
 
   const addToast = useCallback((message, type = 'success') => {
@@ -82,9 +88,14 @@ export function ErpProvider({ children }) {
       setState((prev) => ({
         ...prev,
         ...data,
+        staff: data.staff || [],
         organization: { ...prev.organization, ...(data.organization || {}) },
         adminProfile: { ...prev.adminProfile, ...(data.adminProfile || {}) }
       }));
+      const profile = data.adminProfile || {};
+      setActivePage((currentPage) =>
+        hasSectionPermission(profile, currentPage) ? currentPage : getDefaultAllowedPage(profile)
+      );
       setIsAuthenticated(true);
     } catch (err) {
       if (err.status === 401) {
@@ -118,7 +129,7 @@ export function ErpProvider({ children }) {
     }
   }, [loadBootstrap]);
 
-  // Sync dark mode and primary color to document root
+  // Sync dark mode, primary color, and website logo favicon to document root
   useEffect(() => {
     const root = document.documentElement;
     if (state.organization?.darkMode) {
@@ -132,7 +143,15 @@ export function ErpProvider({ children }) {
       root.style.setProperty('--erp-primary-hover', hover);
       root.style.setProperty('--erp-primary-soft', soft);
     }
-  }, [state.organization?.darkMode, state.organization?.primaryColor]);
+    const logoHref = state.organization?.logoUrl || '/favicon.svg';
+    let iconLink = document.querySelector("link[rel='icon']");
+    if (!iconLink) {
+      iconLink = document.createElement('link');
+      iconLink.setAttribute('rel', 'icon');
+      document.head.appendChild(iconLink);
+    }
+    iconLink.setAttribute('href', logoHref);
+  }, [state.organization?.darkMode, state.organization?.primaryColor, state.organization?.logoUrl]);
 
   const login = useCallback(
     async (email, password) => {
@@ -353,6 +372,61 @@ export function ErpProvider({ children }) {
   const universitiesCrud = createEntityCrud('universities', 'universities', 'University');
   const journalsCrud = createEntityCrud('journals', 'journals', 'Journal');
 
+  // --- Staff Management (Admin Only) ---
+  const staffCrud = {
+    add: async (staffData) => {
+      try {
+        const res = await apiService.addStaff(staffData);
+        setState((prev) => ({ ...prev, staff: [res.staff, ...(prev.staff || [])] }));
+        addToast(`Staff member ${res.staff.name} created successfully.`);
+        return { ok: true, staff: res.staff };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    update: async (id, updates) => {
+      try {
+        const res = await apiService.updateStaff(id, updates);
+        setState((prev) => ({
+          ...prev,
+          staff: (prev.staff || []).map((s) => ((s.staffId || s.id) === id ? res.staff : s))
+        }));
+        addToast(`Staff member ${res.staff.name} updated.`);
+        return { ok: true, staff: res.staff };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    remove: async (id) => {
+      try {
+        await apiService.deleteStaff(id);
+        setState((prev) => ({
+          ...prev,
+          staff: (prev.staff || []).filter((s) => (s.staffId || s.id) !== id)
+        }));
+        addToast('Staff member deleted.', 'info');
+        return { ok: true };
+      } catch (err) {
+        addToast(err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    }
+  };
+
+  const isAdmin = isAdminUser(state.adminProfile);
+  const canAccessPage = useCallback(
+    (sectionId) => hasSectionPermission(state.adminProfile, sectionId),
+    [state.adminProfile]
+  );
+
+  const openStaffHistory = useCallback((staffId = '') => {
+    setStaffHistoryFilter(staffId);
+    setStaffTab('history');
+    setActivePage('staff');
+  }, []);
+
   // --- Profile, Settings, Uploads & Email ---
   const updateProfile = useCallback(
     async (updates) => {
@@ -362,7 +436,7 @@ export function ErpProvider({ children }) {
           setAuthToken(res.token);
         }
         setState((prev) => ({ ...prev, adminProfile: res.admin }));
-        addToast('Admin profile updated successfully.');
+        addToast('Profile updated successfully.');
         return { ok: true, admin: res.admin };
       } catch (err) {
         addToast(err.message, 'error');
@@ -376,7 +450,7 @@ export function ErpProvider({ children }) {
     async (currentPassword, newPassword) => {
       try {
         await apiService.updatePassword(currentPassword, newPassword);
-        addToast('Admin password updated successfully.');
+        addToast('Password updated successfully.');
         return { ok: true };
       } catch (err) {
         addToast(err.message, 'error');
@@ -408,6 +482,7 @@ export function ErpProvider({ children }) {
       ...prev,
       organization: { ...prev.organization, darkMode: nextDark }
     }));
+    if (!canAccessPage('settings')) return;
     try {
       const res = await apiService.updateOrganization({ darkMode: nextDark });
       if (res.organization) {
@@ -420,13 +495,13 @@ export function ErpProvider({ children }) {
       }));
       addToast(err.message || 'Failed to update theme preference.', 'error');
     }
-  }, [state.organization?.darkMode, addToast]);
+  }, [state.organization?.darkMode, canAccessPage, addToast]);
 
   const uploadDocument = useCallback(
     async (file, folder) => {
       try {
         const res = await apiService.uploadFile(file, folder);
-        addToast(`Uploaded ${res.originalName} to Cloudinary.`);
+        addToast(`Uploaded ${res.originalName}.`);
         return res;
       } catch (err) {
         addToast(err.message || 'File upload failed.', 'error');
@@ -491,6 +566,14 @@ export function ErpProvider({ children }) {
         departmentsCrud,
         universitiesCrud,
         journalsCrud,
+        staffCrud,
+        isAdmin,
+        canAccessPage,
+        staffTab,
+        setStaffTab,
+        staffHistoryFilter,
+        setStaffHistoryFilter,
+        openStaffHistory,
         updateProfile,
         updatePassword,
         updateOrganization,

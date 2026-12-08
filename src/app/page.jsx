@@ -2,6 +2,7 @@
 
 import { useErp } from '@/hooks/useErp';
 import { ErpLayout } from '@/layouts/ErpLayout';
+import { getDefaultAllowedPage } from '@/utils/permissions';
 import { ProfilePage, SettingsPage } from '@/views/AdminModulesPages';
 import { DashboardPage } from '@/views/DashboardPage';
 import {
@@ -13,10 +14,11 @@ import {
 import { LoginPage } from '@/views/LoginPage';
 import { PublishedRepositoryPage } from '@/views/PublishedRepositoryPage';
 import { ResearchPapersPage } from '@/views/ResearchPapersPage';
+import { StaffPage } from '@/views/StaffPage';
 import { ThesisPage } from '@/views/ThesisPage';
 
 export default function HomePage() {
-  const { isAuthenticated, loading, activePage } = useErp();
+  const { isAuthenticated, loading, activePage, state, isAdmin, canAccessPage } = useErp();
 
   if (loading && !isAuthenticated) {
     return (
@@ -30,8 +32,12 @@ export default function HomePage() {
     return <LoginPage />;
   }
 
+  const effectivePage = canAccessPage(activePage)
+    ? activePage
+    : getDefaultAllowedPage(state.adminProfile);
+
   const renderPage = () => {
-    switch (activePage) {
+    switch (effectivePage) {
       case 'dashboard':
         return <DashboardPage />;
       case 'papers':
@@ -50,12 +56,14 @@ export default function HomePage() {
         return <DepartmentsPage />;
       case 'universities':
         return <UniversitiesPage />;
+      case 'staff':
+        return isAdmin ? <StaffPage /> : <ProfilePage />;
       case 'settings':
         return <SettingsPage />;
       case 'profile':
         return <ProfilePage />;
       default:
-        return <DashboardPage />;
+        return <ProfilePage />;
     }
   };
 

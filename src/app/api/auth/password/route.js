@@ -1,16 +1,15 @@
 import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import { logActivity } from '@/lib/server/activityLogger';
-import { verifyAuth } from '@/lib/server/auth';
-import { connectDb } from '@/lib/server/db';
+import { authorizeRequest } from '@/lib/server/auth';
 import { Admin } from '@/lib/server/models/Admin';
+import { Staff } from '@/lib/server/models/Staff';
 
 export async function PUT(request) {
-  const { admin: authAdmin, errorResponse } = verifyAuth(request);
+  const { user, accountType, errorResponse } = await authorizeRequest(request);
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const { currentPassword, newPassword } = await request.json();
     if (!currentPassword || !newPassword || newPassword.length < 6) {
       return NextResponse.json(
@@ -19,20 +18,28 @@ export async function PUT(request) {
       );
     }
 
-    const admin = await Admin.findById(authAdmin.id);
-    if (!admin) {
-      return NextResponse.json({ error: 'Admin account not found.' }, { status: 404 });
+    const Model = accountType === 'staff' ? Staff : Admin;
+    const account = await Model.findById(user.id);
+    if (!account) {
+      return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     }
 
-    const matches = await bcrypt.compare(currentPassword, admin.passwordHash);
+    const matches = await bcrypt.compare(currentPassword, account.passwordHash);
     if (!matches) {
       return NextResponse.json({ error: 'Current password is incorrect.' }, { status: 400 });
     }
 
-    admin.passwordHash = await bcrypt.hash(newPassword, 10);
-    admin.passwordSource = 'custom';
-    await admin.save();
-    await logActivity('Updated Admin Password', admin.name, 'update');
+    account.passwordHash = await bcrypt.hash(newPassword, 10);
+    if (accountType === 'admin') {
+      account.passwordSource = 'custom';
+    }
+    await account.save();
+    await logActivity(`Updated ${accountType === 'staff' ? 'Staff' : 'Admin'} Password`, user, 'update', {
+      section: 'auth',
+      targetId: user.staffId || user.id,
+      targetTitle: user.email,
+      details: 'Account password changed'
+    });
 
     return NextResponse.json({ ok: true, message: 'Password updated successfully.' });
   } catch (err) {

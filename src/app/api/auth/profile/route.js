@@ -1,27 +1,28 @@
 import { NextResponse } from 'next/server';
-import { logActivity } from '@/lib/server/activityLogger';
-import { sanitizeAdmin, signAdminToken, verifyAuth } from '@/lib/server/auth';
-import { connectDb } from '@/lib/server/db';
+import { logActivity, computeFieldChanges } from '@/lib/server/activityLogger';
+import { authorizeRequest, deriveInitials, sanitizeAdmin, sanitizeStaff, signAdminToken } from '@/lib/server/auth';
 import { Admin } from '@/lib/server/models/Admin';
+import { Staff } from '@/lib/server/models/Staff';
 
 export async function PUT(request) {
-  const { admin: authAdmin, errorResponse } = verifyAuth(request);
+  const { user, accountType, errorResponse } = await authorizeRequest(request);
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const { name, email, phone, avatarInitials, avatarUrl, role } = await request.json();
-    const admin = await Admin.findById(authAdmin.id);
-    if (!admin) {
-      return NextResponse.json({ error: 'Admin account not found.' }, { status: 404 });
+    const Model = accountType === 'staff' ? Staff : Admin;
+    const account = await Model.findById(user.id);
+    if (!account) {
+      return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     }
 
+    const previousObj = account.toObject();
     if (name !== undefined) {
       const trimmedName = String(name).trim();
       if (!trimmedName) {
         return NextResponse.json({ error: 'Full name is required.' }, { status: 400 });
       }
-      admin.name = trimmedName;
+      account.name = trimmedName;
     }
 
     if (email !== undefined) {
@@ -29,44 +30,49 @@ export async function PUT(request) {
       if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
         return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
       }
-      if (normalizedEmail !== admin.email) {
-        const duplicate = await Admin.findOne({ email: normalizedEmail, _id: { $ne: admin._id } });
-        if (duplicate) {
+      if (normalizedEmail !== account.email) {
+        const [dupAdmin, dupStaff] = await Promise.all([
+          Admin.findOne({ email: normalizedEmail, ...(accountType === 'admin' ? { _id: { $ne: account._id } } : {}) }),
+          Staff.findOne({ email: normalizedEmail, ...(accountType === 'staff' ? { _id: { $ne: account._id } } : {}) })
+        ]);
+        if (dupAdmin || dupStaff) {
           return NextResponse.json(
-            { error: 'Another administrator already uses this email.' },
+            { error: 'Another user already uses this email address.' },
             { status: 400 }
           );
         }
-        admin.email = normalizedEmail;
+        account.email = normalizedEmail;
       }
     }
 
-    if (phone !== undefined) admin.phone = String(phone).trim();
-    if (role !== undefined) admin.role = String(role).trim() || 'Chief Administrator';
+    if (phone !== undefined) account.phone = String(phone).trim();
+    if (accountType === 'admin' && role !== undefined) {
+      account.role = String(role).trim() || 'Chief Administrator';
+    }
 
     if (avatarInitials !== undefined) {
       const cleanInitials = String(avatarInitials).trim().toUpperCase().slice(0, 3);
-      if (cleanInitials) {
-        admin.avatarInitials = cleanInitials;
-      } else {
-        const derived = (admin.name || 'AS')
-          .split(' ')
-          .filter(Boolean)
-          .map((x) => x[0])
-          .join('')
-          .toUpperCase()
-          .slice(0, 2);
-        admin.avatarInitials = derived || 'AS';
-      }
+      account.avatarInitials = cleanInitials || deriveInitials(account.name, accountType === 'staff' ? 'ST' : 'AS');
     }
 
-    if (avatarUrl !== undefined) admin.avatarUrl = String(avatarUrl).trim();
+    if (avatarUrl !== undefined) account.avatarUrl = String(avatarUrl).trim();
 
-    await admin.save();
-    await logActivity('Updated Admin Profile', admin.name, 'update');
-
-    const token = signAdminToken(admin);
-    return NextResponse.json({ admin: sanitizeAdmin(admin), token });
+    await account.save();
+    const token = signAdminToken(account, accountType);
+    const sanitized = accountType === 'staff' ? sanitizeStaff(account) : sanitizeAdmin(account);
+    const changes = computeFieldChanges(previousObj, account.toObject());
+    await logActivity(
+      `Updated ${accountType === 'staff' ? 'Staff' : 'Admin'} Profile`,
+      sanitized,
+      'update',
+      {
+        section: 'auth',
+        targetId: sanitized.staffId || sanitized.id,
+        targetTitle: sanitized.name,
+        changes
+      }
+    );
+    return NextResponse.json({ admin: sanitized, token });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

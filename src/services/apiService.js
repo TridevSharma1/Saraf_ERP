@@ -130,6 +130,34 @@ export const apiService = {
       method: 'DELETE'
     }),
 
+  // Staff management (Admin only)
+  addStaff: (staff) =>
+    request('/staff', {
+      method: 'POST',
+      body: JSON.stringify(staff)
+    }),
+  updateStaff: (id, updates) =>
+    request(`/staff/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates)
+    }),
+  deleteStaff: (id) =>
+    request(`/staff/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    }),
+
+  // Activity & Change History (Admin only)
+  getActivities: (params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') {
+        qs.set(k, String(v));
+      }
+    });
+    const queryStr = qs.toString();
+    return request(`/activities${queryStr ? `?${queryStr}` : ''}`);
+  },
+
   // File upload to Cloudinary
   uploadFile: (file, folder = 'saraf-erp/documents') => {
     const formData = new FormData();

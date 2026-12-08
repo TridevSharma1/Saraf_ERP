@@ -4,6 +4,34 @@
 
 export const PUBLICATION_TYPES = ['Scopus', 'Peer Reviewed Journals', 'ABDC Journals'];
 
+export function getDocumentType(fileName = '') {
+  const ext = String(fileName).split('.').pop()?.toLowerCase() || '';
+  if (ext === 'pdf') return 'PDF';
+  if (ext === 'doc' || ext === 'docx') return 'Word';
+  if (ext === 'ppt' || ext === 'pptx') return 'PPT';
+  if (ext === 'xls' || ext === 'xlsx') return 'Excel';
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return 'Image';
+  if (ext && ext.length <= 5) return ext.toUpperCase();
+  return 'File';
+}
+
+export function getDocumentBadgeClasses(fileType) {
+  switch (fileType) {
+    case 'PDF':
+      return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+    case 'Word':
+      return 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800';
+    case 'PPT':
+      return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+    case 'Excel':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+    case 'Image':
+      return 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800';
+    default:
+      return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+  }
+}
+
 export function exportToCsv(filename, rows) {
   if (!rows || rows.length === 0) return;
   const headers = Object.keys(rows[0]);

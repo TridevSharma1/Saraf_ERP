@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { logActivity } from '@/lib/server/activityLogger';
-import { verifyAuth } from '@/lib/server/auth';
-import { connectDb } from '@/lib/server/db';
+import { computeFieldChanges, logActivity } from '@/lib/server/activityLogger';
+import { authorizeRequest } from '@/lib/server/auth';
+import { deleteFromCloudinary } from '@/lib/server/cloudinary';
 import { Organization } from '@/lib/server/models/Organization';
 
 const ALLOWED_ORG_FIELDS = [
@@ -14,15 +14,18 @@ const ALLOWED_ORG_FIELDS = [
   'phone',
   'email',
   'primaryColor',
-  'darkMode'
+  'darkMode',
+  'logoUrl',
+  'logoPublicId'
 ];
 
 export async function PUT(request) {
-  const { admin, errorResponse } = verifyAuth(request);
+  const { user, errorResponse } = await authorizeRequest(request, {
+    permissions: ['settings']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const body = await request.json();
     const updates = {};
     for (const key of ALLOWED_ORG_FIELDS) {
@@ -32,13 +35,25 @@ export async function PUT(request) {
     }
 
     let org = await Organization.findOne();
+    const previousObj = org ? org.toObject() : {};
+    const prevLogoPublicId = previousObj.logoPublicId || '';
     if (!org) {
       org = new Organization(updates);
     } else {
       Object.assign(org, updates);
     }
     await org.save();
-    await logActivity('Updated Organization Settings', admin.name, 'update');
+
+    if (prevLogoPublicId && org.logoPublicId !== prevLogoPublicId) {
+      await deleteFromCloudinary(prevLogoPublicId);
+    }
+    const changes = computeFieldChanges(previousObj, org.toObject());
+    await logActivity('Updated Organization Settings', user, 'update', {
+      section: 'settings',
+      targetId: 'organization',
+      targetTitle: org.businessName || org.projectName || 'Organization',
+      changes
+    });
     return NextResponse.json({ organization: org });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });

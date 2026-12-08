@@ -34,9 +34,17 @@ export function LoginPage() {
         >
           <div>
             <div className="inline-flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 rounded-xl bg-[#F4A300] text-slate-950 flex items-center justify-center shadow-md">
-                <Icon name="research" className="w-7 h-7" />
-              </div>
+              {org.logoUrl ? (
+                <img
+                  src={org.logoUrl}
+                  alt={org.businessName || 'Logo'}
+                  className="w-12 h-12 rounded-xl object-contain bg-white p-1 shadow-md shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-xl bg-[#F4A300] text-slate-950 flex items-center justify-center shadow-md shrink-0">
+                  <Icon name="research" className="w-7 h-7" />
+                </div>
+              )}
               <div>
                 <h1 className="text-xl font-bold tracking-tight">{org.businessName || 'Saraf Academy Research'}</h1>
                 <p className="text-xs text-sky-200">{org.businessType || 'Research Paper & Thesis Publication Organization'}</p>
@@ -76,15 +84,15 @@ export function LoginPage() {
           )}
         </div>
 
-        {/* Right Admin Login Form */}
+        {/* Right Portal Login Form */}
         <div className="p-8 md:p-10 flex flex-col justify-center bg-white dark:bg-slate-800">
           <div className="mb-6">
             <span className="inline-block px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider rounded-full bg-[#0F4C81]/10 text-[#0F4C81] dark:bg-sky-900/40 dark:text-sky-300 mb-2">
-              Admin Portal Access
+              ERP Portal Access
             </span>
             <h3 className="text-2xl font-bold text-slate-900 dark:text-white">Sign In to ERP</h3>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Enter your administrator credentials to continue.
+              Enter your administrator or staff credentials to continue.
             </p>
           </div>
 
@@ -97,7 +105,7 @@ export function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                Admin Email
+                Email Address
               </label>
               <input
                 type="email"

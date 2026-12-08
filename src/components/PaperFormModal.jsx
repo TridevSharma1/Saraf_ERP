@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useErp } from '../hooks/useErp';
 import { PUBLICATION_TYPES } from '../utils/helpers';
+import { StoredDocumentLink } from './StoredDocumentLink';
 import { Modal } from './UiPrimitives';
 
 function createDefaultAuthors() {
@@ -387,25 +388,23 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
           />
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs font-semibold mb-1">Research Paper PDF (Cloudinary Upload)</label>
+          <label className="block text-xs font-semibold mb-1">Research Paper Document</label>
           <div className="flex flex-wrap items-center gap-3">
             <input
               type="file"
-              accept=".pdf,application/pdf"
               disabled={uploadingPdf}
               onChange={handlePdfUpload}
               className="text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#0F4C81]/10 file:text-[#0F4C81] hover:file:bg-[#0F4C81]/20 cursor-pointer"
             />
-            {uploadingPdf && <span className="text-xs text-amber-600 font-medium">Uploading PDF...</span>}
+            {uploadingPdf && <span className="text-xs text-amber-600 font-medium">Uploading document...</span>}
             {formData.paperPdf && !uploadingPdf && (
-              <a
-                href={formData.paperPdf}
-                target="_blank"
-                rel="noreferrer"
+              <StoredDocumentLink
+                url={formData.paperPdf}
+                publicId={formData.paperPdfPublicId}
+                fileName={formData.paperPdfName || 'paper-document'}
+                label={formData.paperPdfName || 'View Uploaded Document'}
                 className="text-xs text-[var(--erp-primary)] dark:text-sky-300 underline font-medium"
-              >
-                {formData.paperPdfName || 'View Uploaded PDF'}
-              </a>
+              />
             )}
           </div>
         </div>

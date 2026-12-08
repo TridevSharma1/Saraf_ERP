@@ -1,12 +1,24 @@
 import mongoose from 'mongoose';
 
+const uploadedDocSchema = new mongoose.Schema(
+  {
+    url: { type: String, default: '' },
+    publicId: { type: String, default: '' },
+    originalName: { type: String, default: '' },
+    fileType: { type: String, default: '' },
+    uploadedAt: { type: String, default: '' }
+  },
+  { _id: false }
+);
+
 const chapterSchema = new mongoose.Schema(
   {
     chapterName: { type: String, default: '' },
     staffName: { type: String, default: '' },
     firstDraftStaff: { type: String, default: '' },
     finalDraftStaff: { type: String, default: '' },
-    delivered: { type: Boolean, default: false }
+    delivered: { type: Boolean, default: false },
+    documents: { type: [uploadedDocSchema], default: [] }
   },
   { _id: false }
 );
@@ -16,7 +28,9 @@ const rpPublicationSchema = new mongoose.Schema(
     title: { type: String, default: '' },
     publicationDate: { type: String, default: '' },
     journalName: { type: String, default: '' },
-    doiLink: { type: String, default: '' }
+    doiLink: { type: String, default: '' },
+    certificate: { type: uploadedDocSchema, default: () => ({}) },
+    paper: { type: uploadedDocSchema, default: () => ({}) }
   },
   { _id: false }
 );
@@ -26,7 +40,9 @@ const rpPresentationSchema = new mongoose.Schema(
     title: { type: String, default: '' },
     conferenceDate: { type: String, default: '' },
     institutionName: { type: String, default: '' },
-    doiLink: { type: String, default: '' }
+    doiLink: { type: String, default: '' },
+    certificate: { type: uploadedDocSchema, default: () => ({}) },
+    paper: { type: uploadedDocSchema, default: () => ({}) }
   },
   { _id: false }
 );
@@ -34,7 +50,8 @@ const rpPresentationSchema = new mongoose.Schema(
 const deliverableSlotSchema = new mongoose.Schema(
   {
     firstDraftStaff: { type: String, default: '' },
-    finalDraftStaff: { type: String, default: '' }
+    finalDraftStaff: { type: String, default: '' },
+    documents: { type: [uploadedDocSchema], default: [] }
   },
   { _id: false }
 );

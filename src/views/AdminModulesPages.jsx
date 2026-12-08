@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Icon } from '../components/Icons';
 import { PageHeader } from '../components/UiPrimitives';
 import { useErp } from '../hooks/useErp';
+import { SECTION_LABEL_MAP } from '../utils/permissions';
 
 // ========================
 // 3. PROFILE MODULE
@@ -35,7 +36,7 @@ function ProfileDetailsForm({ adminProfile, isCloudinaryEnabled, uploadDocument,
     }
 
     if (file.size > 200 * 1024) {
-      addToast('Cloudinary is not configured. Please use an image under 200 KB or paste an image URL.', 'error');
+      addToast('Please use an image under 200 KB or paste an image URL.', 'error');
       return;
     }
 
@@ -138,9 +139,10 @@ function ProfileDetailsForm({ adminProfile, isCloudinaryEnabled, uploadDocument,
           <label className="block text-xs font-semibold mb-1">Role / Designation</label>
           <input
             value={profileForm.role || ''}
+            disabled={profileForm.accountType === 'staff'}
             onChange={(e) => setProfileForm({ ...profileForm, role: e.target.value })}
             placeholder="e.g. Chief Administrator"
-            className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-slate-50 dark:bg-slate-900"
+            className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-slate-50 dark:bg-slate-900 disabled:opacity-60"
           />
         </div>
         <div>
@@ -154,9 +156,8 @@ function ProfileDetailsForm({ adminProfile, isCloudinaryEnabled, uploadDocument,
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold mb-1">Phone Number *</label>
+          <label className="block text-xs font-semibold mb-1">Phone Number</label>
           <input
-            required
             value={profileForm.phone || ''}
             onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
             className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-slate-50 dark:bg-slate-900"
@@ -204,7 +205,7 @@ function ProfileDetailsForm({ adminProfile, isCloudinaryEnabled, uploadDocument,
 }
 
 export function ProfilePage() {
-  const { state, updateProfile, updatePassword, uploadDocument, addToast, logout } = useErp();
+  const { state, isAdmin, updateProfile, updatePassword, uploadDocument, addToast, logout } = useErp();
   const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
   const [showPasswords, setShowPasswords] = useState({ current: false, next: false, confirm: false });
   const [savingPassword, setSavingPassword] = useState(false);
@@ -241,8 +242,12 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admin Profile"
-        subtitle="Manage administrator account details, avatar, and login credentials"
+        title={isAdmin ? 'Admin Profile' : 'Staff Profile'}
+        subtitle={
+          isAdmin
+            ? 'Manage administrator account details, avatar, and login credentials'
+            : 'Manage your staff profile details, assigned section access, and login password'
+        }
         actions={
           <button
             type="button"
@@ -315,6 +320,29 @@ export function ProfilePage() {
           </div>
         </form>
       </div>
+
+      {!isAdmin && (
+        <div className="bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 rounded-xl p-6 space-y-3">
+          <h3 className="text-base font-bold">Assigned Section Permissions</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Sections granted by the administrator for your staff account.
+          </p>
+          {(state.adminProfile?.permissions || []).length === 0 ? (
+            <p className="text-xs text-slate-500">No sections assigned yet. Contact your administrator.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {(state.adminProfile?.permissions || []).map((perm) => (
+                <span
+                  key={perm}
+                  className="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                >
+                  {SECTION_LABEL_MAP[perm] || perm}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -322,9 +350,57 @@ export function ProfilePage() {
 // ========================
 // 4. SETTINGS MODULE
 // ========================
-function OrganizationSettingsForm({ organization, updateOrganization }) {
+function OrganizationSettingsForm({
+  organization,
+  isStorageEnabled,
+  uploadDocument,
+  updateOrganization,
+  addToast
+}) {
   const [orgForm, setOrgForm] = useState({ ...organization });
   const [savingOrg, setSavingOrg] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      addToast('Please select an image file (PNG, JPG, SVG, WebP).', 'error');
+      return;
+    }
+
+    if (isStorageEnabled) {
+      setUploadingLogo(true);
+      try {
+        const uploaded = await uploadDocument(file, 'saraf-erp/logo');
+        setOrgForm((prev) => ({
+          ...prev,
+          logoUrl: uploaded.url,
+          logoPublicId: uploaded.publicId || ''
+        }));
+      } catch {
+        // Error toast handled in ErpContext
+      } finally {
+        setUploadingLogo(false);
+      }
+      return;
+    }
+
+    if (file.size > 200 * 1024) {
+      addToast('Please use a logo image under 200 KB or paste an image URL.', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setOrgForm((prev) => ({ ...prev, logoUrl: reader.result, logoPublicId: '' }));
+        addToast('Logo ready. Click Save Business Info to apply.', 'info');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSaveOrg = async (e) => {
     e.preventDefault();
@@ -337,7 +413,9 @@ function OrganizationSettingsForm({ organization, updateOrganization }) {
       email: orgForm.email,
       phone: orgForm.phone,
       landmark: orgForm.landmark,
-      address: orgForm.address
+      address: orgForm.address,
+      logoUrl: orgForm.logoUrl || '',
+      logoPublicId: orgForm.logoPublicId || ''
     });
     setSavingOrg(false);
   };
@@ -348,9 +426,64 @@ function OrganizationSettingsForm({ organization, updateOrganization }) {
       className="lg:col-span-2 bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 rounded-xl p-6 space-y-4 text-sm"
     >
       <h3 className="text-base font-bold pb-2 border-b border-slate-200 dark:border-slate-700">
-        Business &amp; Institute Information
+        Business, Logo &amp; Institute Information
       </h3>
+
+      {/* Website Logo Uploader */}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40">
+        <div className="flex items-center gap-3.5">
+          {orgForm.logoUrl ? (
+            <img
+              src={orgForm.logoUrl}
+              alt={orgForm.businessName || 'Website Logo'}
+              className="w-14 h-14 rounded-xl object-contain bg-white border border-slate-200 dark:border-slate-700 p-1 shrink-0"
+            />
+          ) : (
+            <div className="w-14 h-14 rounded-xl bg-[#F4A300] text-slate-950 flex items-center justify-center shadow-sm shrink-0">
+              <Icon name="research" className="w-7 h-7" />
+            </div>
+          )}
+          <div>
+            <p className="text-sm font-bold">Website Logo</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Displayed in the sidebar, login portal, and browser tab icon
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="px-3 py-1.5 rounded-lg bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] text-white text-xs font-medium cursor-pointer transition">
+            {uploadingLogo ? 'Uploading...' : orgForm.logoUrl ? 'Change Logo' : 'Add Logo'}
+            <input
+              type="file"
+              accept="image/*"
+              disabled={uploadingLogo}
+              onChange={handleLogoUpload}
+              className="hidden"
+            />
+          </label>
+          {orgForm.logoUrl && (
+            <button
+              type="button"
+              onClick={() => setOrgForm((prev) => ({ ...prev, logoUrl: '', logoPublicId: '' }))}
+              className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+            >
+              Remove
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-semibold mb-1">Logo Image URL (Optional)</label>
+          <input
+            value={orgForm.logoUrl || ''}
+            onChange={(e) => setOrgForm({ ...orgForm, logoUrl: e.target.value, logoPublicId: '' })}
+            placeholder="https://... or upload an image above"
+            className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-slate-50 dark:bg-slate-900"
+          />
+        </div>
         <div>
           <label className="block text-xs font-semibold mb-1">Business / Institute Name *</label>
           <input
@@ -424,7 +557,7 @@ function OrganizationSettingsForm({ organization, updateOrganization }) {
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <button
           type="submit"
-          disabled={savingOrg}
+          disabled={savingOrg || uploadingLogo}
           className="px-5 py-2 rounded-lg bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] disabled:opacity-60 text-white font-medium transition cursor-pointer"
         >
           {savingOrg ? 'Saving...' : 'Save Business Info'}
@@ -454,6 +587,7 @@ export function SettingsPage() {
     state,
     updateOrganization,
     toggleDarkMode,
+    uploadDocument,
     downloadBackup,
     sendTestEmail,
     refreshData,
@@ -517,7 +651,10 @@ export function SettingsPage() {
         <OrganizationSettingsForm
           key={orgSyncKey}
           organization={state.organization}
+          isStorageEnabled={Boolean(state.integrations?.cloudinary)}
+          uploadDocument={uploadDocument}
           updateOrganization={updateOrganization}
+          addToast={addToast}
         />
 
         <div className="bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 rounded-xl p-6 space-y-5 text-sm">
@@ -594,48 +731,8 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2 text-xs">
-            <p className="font-semibold text-sm">Connected Services</p>
-            <div className="flex items-center justify-between">
-              <span>MongoDB Database</span>
-              <span
-                className={`px-2 py-0.5 rounded-full font-semibold ${
-                  state.integrations?.database !== false
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                }`}
-              >
-                {state.integrations?.database !== false ? 'Connected' : 'Disconnected'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Cloudinary Storage</span>
-              <span
-                className={`px-2 py-0.5 rounded-full font-semibold ${
-                  state.integrations?.cloudinary
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                }`}
-              >
-                {state.integrations?.cloudinary ? 'Configured' : 'Not Set'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>SMTP Email</span>
-              <span
-                className={`px-2 py-0.5 rounded-full font-semibold ${
-                  state.integrations?.email
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                }`}
-              >
-                {state.integrations?.email ? 'Configured' : 'Not Set'}
-              </span>
-            </div>
-          </div>
-
           <div className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2">
-            <label className="block text-xs font-semibold">Verify SMTP Email</label>
+            <label className="block text-xs font-semibold">Test Email Delivery</label>
             <div className="flex gap-2">
               <input
                 type="email"
@@ -655,7 +752,7 @@ export function SettingsPage() {
             </div>
             {!state.integrations?.email && (
               <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                Configure EMAIL_HOST, EMAIL_HOST_USER, and EMAIL_HOST_PASSWORD in .env to enable SMTP test emails.
+                Email delivery is not configured yet.
               </p>
             )}
           </div>

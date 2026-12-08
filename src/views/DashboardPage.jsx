@@ -8,9 +8,10 @@ import { useErp } from '../hooks/useErp';
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function DashboardPage() {
-  const { state, setActivePage } = useErp();
+  const { state, setActivePage, canAccessPage, isAdmin, openStaffHistory } = useErp();
   const currentYear = new Date().getFullYear();
   const todayStr = new Date().toISOString().slice(0, 10);
+  const navigateIfAllowed = (sectionId) => (canAccessPage(sectionId) ? () => setActivePage(sectionId) : undefined);
 
   const stats = useMemo(() => {
     const publishedPapers = state.papers.filter((p) => p.status === 'Published');
@@ -78,20 +79,24 @@ export function DashboardPage() {
         subtitle={`Welcome back, ${state.adminProfile.name} — ${state.organization.businessName}`}
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => setActivePage('papers')}
-              className="px-4 py-2 rounded-lg bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] text-white text-sm font-medium flex items-center gap-2 transition"
-            >
-              <Icon name="plus" className="w-4 h-4" /> New Research Paper
-            </button>
-            <button
-              type="button"
-              onClick={() => setActivePage('theses')}
-              className="px-4 py-2 rounded-lg bg-[#2E8B57] hover:bg-[#246e44] text-white text-sm font-medium flex items-center gap-2 transition"
-            >
-              <Icon name="plus" className="w-4 h-4" /> New Thesis
-            </button>
+            {canAccessPage('papers') && (
+              <button
+                type="button"
+                onClick={() => setActivePage('papers')}
+                className="px-4 py-2 rounded-lg bg-[var(--erp-primary)] hover:bg-[var(--erp-primary-hover)] text-white text-sm font-medium flex items-center gap-2 transition"
+              >
+                <Icon name="plus" className="w-4 h-4" /> New Research Paper
+              </button>
+            )}
+            {canAccessPage('theses') && (
+              <button
+                type="button"
+                onClick={() => setActivePage('theses')}
+                className="px-4 py-2 rounded-lg bg-[#2E8B57] hover:bg-[#246e44] text-white text-sm font-medium flex items-center gap-2 transition"
+              >
+                <Icon name="plus" className="w-4 h-4" /> New Thesis
+              </button>
+            )}
           </>
         }
       />
@@ -104,7 +109,7 @@ export function DashboardPage() {
           subtitle="All submitted manuscripts"
           icon="document"
           accent="blue"
-          onClick={() => setActivePage('papers')}
+          onClick={navigateIfAllowed('papers')}
         />
         <StatCard
           title="Total Thesis"
@@ -112,7 +117,7 @@ export function DashboardPage() {
           subtitle="Doctoral & master theses"
           icon="book"
           accent="blue"
-          onClick={() => setActivePage('theses')}
+          onClick={navigateIfAllowed('theses')}
         />
         <StatCard
           title="Published Papers"
@@ -120,7 +125,7 @@ export function DashboardPage() {
           subtitle="Live in research repository"
           icon="publication"
           accent="green"
-          onClick={() => setActivePage('published-papers')}
+          onClick={navigateIfAllowed('published-papers')}
         />
         <StatCard
           title="Published Thesis"
@@ -128,7 +133,7 @@ export function DashboardPage() {
           subtitle="Certified & archived"
           icon="certificate"
           accent="green"
-          onClick={() => setActivePage('published-theses')}
+          onClick={navigateIfAllowed('published-theses')}
         />
         <StatCard
           title="Pending Papers"
@@ -136,7 +141,7 @@ export function DashboardPage() {
           subtitle="Awaiting review or approval"
           icon="inbox"
           accent="gold"
-          onClick={() => setActivePage('papers')}
+          onClick={navigateIfAllowed('papers')}
         />
         <StatCard
           title="Pending Thesis"
@@ -144,7 +149,7 @@ export function DashboardPage() {
           subtitle="Committee review queue"
           icon="inbox"
           accent="gold"
-          onClick={() => setActivePage('theses')}
+          onClick={navigateIfAllowed('theses')}
         />
         <StatCard
           title="Researchers"
@@ -152,7 +157,7 @@ export function DashboardPage() {
           subtitle={`Across ${state.universities.length} universities`}
           icon="users"
           accent="blue"
-          onClick={() => setActivePage('researchers')}
+          onClick={navigateIfAllowed('researchers')}
         />
         <StatCard
           title="Today's Publications"
@@ -160,7 +165,7 @@ export function DashboardPage() {
           subtitle={`Published on ${todayStr}`}
           icon="star"
           accent="gold"
-          onClick={() => setActivePage('published-papers')}
+          onClick={navigateIfAllowed('published-papers')}
         />
       </div>
 
@@ -248,6 +253,15 @@ export function DashboardPage() {
         <div className="bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 rounded-xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">Recent Activities</h2>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openStaffHistory('')}
+                className="text-xs font-semibold text-[var(--erp-primary)] dark:text-sky-300 hover:underline"
+              >
+                View Full History →
+              </button>
+            )}
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-700">
             {state.activities.slice(0, 6).map((act) => (

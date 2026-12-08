@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { id: 'categories', label: 'Categories', icon: 'tag' },
   { id: 'departments', label: 'Departments', icon: 'building' },
   { id: 'universities', label: 'Universities', icon: 'university' },
+  { id: 'staff', label: 'Staff Management', icon: 'shield-check', adminOnly: true },
   { id: 'settings', label: 'Settings', icon: 'settings' },
   { id: 'profile', label: 'Profile', icon: 'user' }
 ];
@@ -26,11 +27,18 @@ export function ErpLayout({ children }) {
     setActivePage,
     globalSearch,
     setGlobalSearch,
+    isAdmin,
+    canAccessPage,
     logout,
     toggleDarkMode,
     toasts,
     dismissToast
   } = useErp();
+
+  const visibleNavItems = useMemo(
+    () => NAV_ITEMS.filter((item) => (item.adminOnly ? isAdmin : canAccessPage(item.id))),
+    [isAdmin, canAccessPage]
+  );
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -48,57 +56,67 @@ export function ErpLayout({ children }) {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [profileOpen]);
 
-  const currentNav = NAV_ITEMS.find((n) => n.id === activePage) || NAV_ITEMS[0];
+  const currentNav = visibleNavItems.find((n) => n.id === activePage) || visibleNavItems[0] || NAV_ITEMS[0];
 
-  // Global search results across Papers, Theses, Researchers, Universities, Departments
+  // Global search results across permitted sections
   const searchResults = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
     if (q.length < 2) return null;
 
-    const papers = state.papers
-      .filter(
-        (p) =>
-          (p.title || '').toLowerCase().includes(q) ||
-          (p.paperId || '').toLowerCase().includes(q) ||
-          (p.researcherName || '').toLowerCase().includes(q)
-      )
-      .slice(0, 4);
+    const papers = canAccessPage('papers') || canAccessPage('published-papers')
+      ? state.papers
+          .filter(
+            (p) =>
+              (p.title || '').toLowerCase().includes(q) ||
+              (p.paperId || '').toLowerCase().includes(q) ||
+              (p.researcherName || '').toLowerCase().includes(q)
+          )
+          .slice(0, 4)
+      : [];
 
-    const theses = state.theses
-      .filter(
-        (t) =>
-          (t.title || '').toLowerCase().includes(q) ||
-          (t.thesisId || '').toLowerCase().includes(q) ||
-          (t.researchScholar || '').toLowerCase().includes(q)
-      )
-      .slice(0, 4);
+    const theses = canAccessPage('theses') || canAccessPage('published-theses')
+      ? state.theses
+          .filter(
+            (t) =>
+              (t.title || '').toLowerCase().includes(q) ||
+              (t.thesisId || '').toLowerCase().includes(q) ||
+              (t.researchScholar || '').toLowerCase().includes(q)
+          )
+          .slice(0, 4)
+      : [];
 
-    const researchers = state.researchers
-      .filter(
-        (r) =>
-          (r.name || '').toLowerCase().includes(q) ||
-          (r.researchArea || '').toLowerCase().includes(q)
-      )
-      .slice(0, 3);
+    const researchers = canAccessPage('researchers')
+      ? state.researchers
+          .filter(
+            (r) =>
+              (r.name || '').toLowerCase().includes(q) ||
+              (r.researchArea || '').toLowerCase().includes(q)
+          )
+          .slice(0, 3)
+      : [];
 
-    const universities = state.universities
-      .filter(
-        (u) =>
-          (u.name || '').toLowerCase().includes(q) ||
-          (u.location || '').toLowerCase().includes(q)
-      )
-      .slice(0, 3);
+    const universities = canAccessPage('universities')
+      ? state.universities
+          .filter(
+            (u) =>
+              (u.name || '').toLowerCase().includes(q) ||
+              (u.location || '').toLowerCase().includes(q)
+          )
+          .slice(0, 3)
+      : [];
 
-    const departments = state.departments
-      .filter(
-        (d) =>
-          (d.name || '').toLowerCase().includes(q) ||
-          (d.head || '').toLowerCase().includes(q)
-      )
-      .slice(0, 3);
+    const departments = canAccessPage('departments')
+      ? state.departments
+          .filter(
+            (d) =>
+              (d.name || '').toLowerCase().includes(q) ||
+              (d.head || '').toLowerCase().includes(q)
+          )
+          .slice(0, 3)
+      : [];
 
     return { papers, theses, researchers, universities, departments };
-  }, [globalSearch, state]);
+  }, [globalSearch, state, canAccessPage]);
 
   const handleNavClick = (id) => {
     setActivePage(id);
@@ -125,9 +143,17 @@ export function ErpLayout({ children }) {
       >
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-4 h-16 border-b border-white/15 shrink-0">
-          <div className="w-10 h-10 rounded-xl bg-[#F4A300] text-slate-950 flex items-center justify-center font-bold shadow-sm shrink-0">
-            <Icon name="research" className="w-6 h-6" />
-          </div>
+          {state.organization.logoUrl ? (
+            <img
+              src={state.organization.logoUrl}
+              alt={state.organization.businessName || 'Logo'}
+              className="w-10 h-10 rounded-xl object-contain bg-white p-0.5 shadow-sm shrink-0"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-xl bg-[#F4A300] text-slate-950 flex items-center justify-center font-bold shadow-sm shrink-0">
+              <Icon name="research" className="w-6 h-6" />
+            </div>
+          )}
           {!sidebarCollapsed && (
             <div className="min-w-0">
               <p className="text-sm font-bold tracking-tight truncate">
@@ -183,7 +209,7 @@ export function ErpLayout({ children }) {
                           <button
                             key={p.paperId}
                             type="button"
-                            onClick={() => handleNavClick('papers')}
+                            onClick={() => handleNavClick(canAccessPage('papers') ? 'papers' : 'published-papers')}
                             className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-xs"
                           >
                             <span className="font-semibold text-[#0F4C81] dark:text-sky-300">{p.paperId}</span> —{' '}
@@ -199,7 +225,7 @@ export function ErpLayout({ children }) {
                           <button
                             key={t.thesisId}
                             type="button"
-                            onClick={() => handleNavClick('theses')}
+                            onClick={() => handleNavClick(canAccessPage('theses') ? 'theses' : 'published-theses')}
                             className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-xs"
                           >
                             <span className="font-semibold text-[#2E8B57] dark:text-emerald-300">{t.thesisId}</span> —{' '}
@@ -262,7 +288,7 @@ export function ErpLayout({ children }) {
 
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive = activePage === item.id;
 
             return (
@@ -379,18 +405,20 @@ export function ErpLayout({ children }) {
                     }}
                     className="w-full px-4 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5"
                   >
-                    <Icon name="user" className="w-4 h-4" /> Admin Profile
+                    <Icon name="user" className="w-4 h-4" /> {isAdmin ? 'Admin Profile' : 'My Profile'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      setActivePage('settings');
-                    }}
-                    className="w-full px-4 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5"
-                  >
-                    <Icon name="settings" className="w-4 h-4" /> ERP Settings
-                  </button>
+                  {canAccessPage('settings') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setActivePage('settings');
+                      }}
+                      className="w-full px-4 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5"
+                    >
+                      <Icon name="settings" className="w-4 h-4" /> ERP Settings
+                    </button>
+                  )}
                   <div className="my-1 border-t border-slate-200 dark:border-slate-700" />
                   <button
                     type="button"

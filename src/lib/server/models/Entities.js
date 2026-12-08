@@ -63,12 +63,31 @@ const journalSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const changeItemSchema = new mongoose.Schema(
+  {
+    field: { type: String, default: '' },
+    label: { type: String, default: '' },
+    from: { type: mongoose.Schema.Types.Mixed, default: null },
+    to: { type: mongoose.Schema.Types.Mixed, default: null }
+  },
+  { _id: false }
+);
+
 const activitySchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true },
     action: { type: String, required: true },
     user: { type: String, default: 'Administrator' },
-    type: { type: String, default: 'update' }
+    userId: { type: String, default: '' },
+    staffId: { type: String, default: '' },
+    userEmail: { type: String, default: '' },
+    accountType: { type: String, enum: ['admin', 'staff', 'system'], default: 'admin' },
+    section: { type: String, default: '' },
+    targetId: { type: String, default: '' },
+    targetTitle: { type: String, default: '' },
+    type: { type: String, default: 'update' },
+    details: { type: String, default: '' },
+    changes: { type: [changeItemSchema], default: [] }
   },
   { timestamps: true }
 );

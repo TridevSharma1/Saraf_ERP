@@ -272,6 +272,14 @@ export function Icon({ name, className = 'w-5 h-5' }) {
           <path d="m7 9 5-5 5 5" />
         </svg>
       );
+    case 'history':
+      return (
+        <svg {...props}>
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      );
     case 'inbox':
       return (
         <svg {...props}>

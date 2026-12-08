@@ -1,9 +1,8 @@
 import mongoose from 'mongoose';
 import { NextResponse } from 'next/server';
-import { logActivity } from '@/lib/server/activityLogger';
-import { verifyAuth } from '@/lib/server/auth';
+import { computeFieldChanges, logActivity } from '@/lib/server/activityLogger';
+import { authorizeRequest } from '@/lib/server/auth';
 import { deleteFromCloudinary } from '@/lib/server/cloudinary';
-import { connectDb } from '@/lib/server/db';
 import { ResearchPaper } from '@/lib/server/models/ResearchPaper';
 
 function buildPaperQuery(paperId) {
@@ -14,11 +13,12 @@ function buildPaperQuery(paperId) {
 }
 
 export async function PUT(request, context) {
-  const { admin, errorResponse } = verifyAuth(request);
+  const { user, errorResponse } = await authorizeRequest(request, {
+    permissions: ['papers', 'published-papers']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const { paperId: rawId } = await context.params;
     const paperId = decodeURIComponent(rawId);
     const body = await request.json();
@@ -33,6 +33,11 @@ export async function PUT(request, context) {
       updates.year = Number(updates.publicationDate.slice(0, 4)) || new Date().getFullYear();
     }
 
+    const previousPaper = await ResearchPaper.findOne(buildPaperQuery(paperId)).lean();
+    if (!previousPaper) {
+      return NextResponse.json({ error: 'Research paper not found.' }, { status: 404 });
+    }
+
     const paper = await ResearchPaper.findOneAndUpdate(buildPaperQuery(paperId), updates, {
       new: true,
       runValidators: true
@@ -41,7 +46,13 @@ export async function PUT(request, context) {
       return NextResponse.json({ error: 'Research paper not found.' }, { status: 404 });
     }
 
-    await logActivity(`Updated Research Paper ${paperId}`, admin.name, 'update');
+    const changes = computeFieldChanges(previousPaper, paper.toObject());
+    await logActivity(`Updated Research Paper ${paperId}`, user, 'update', {
+      section: 'papers',
+      targetId: paper.paperId || paperId,
+      targetTitle: paper.title,
+      changes
+    });
     return NextResponse.json({ paper });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 400 });
@@ -49,11 +60,12 @@ export async function PUT(request, context) {
 }
 
 export async function DELETE(request, context) {
-  const { admin, errorResponse } = verifyAuth(request);
+  const { user, errorResponse } = await authorizeRequest(request, {
+    permissions: ['papers', 'published-papers']
+  });
   if (errorResponse) return errorResponse;
 
   try {
-    await connectDb();
     const { paperId: rawId } = await context.params;
     const paperId = decodeURIComponent(rawId);
     const paper = await ResearchPaper.findOneAndDelete(buildPaperQuery(paperId));
@@ -65,7 +77,11 @@ export async function DELETE(request, context) {
       await deleteFromCloudinary(paper.paperPdfPublicId);
     }
 
-    await logActivity(`Deleted Research Paper ${paperId}`, admin.name, 'delete');
+    await logActivity(`Deleted Research Paper ${paperId}`, user, 'delete', {
+      section: 'papers',
+      targetId: paper.paperId || paperId,
+      targetTitle: paper.title
+    });
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });
