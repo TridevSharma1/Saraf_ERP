@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import { NextResponse } from 'next/server';
 import { getRecentActivities } from '@/lib/server/activityLogger';
 import { authorizeRequest, sanitizeStaff } from '@/lib/server/auth';
-import { isCloudinaryConfigured } from '@/lib/server/cloudinary';
+import { isR2Configured } from '@/lib/server/r2';
+import { isStorageConfigured } from '@/lib/server/storage';
 import { isEmailConfigured } from '@/lib/server/mailer';
 import {
   Category,
@@ -81,7 +82,9 @@ export async function GET(request) {
       activities,
       integrations: {
         database: mongoose.connection.readyState === 1,
-        cloudinary: isCloudinaryConfigured(),
+        storage: isStorageConfigured(),
+        r2: isR2Configured(),
+        cloudinary: isStorageConfigured(),
         email: isEmailConfigured()
       }
     });

@@ -158,7 +158,7 @@ export const apiService = {
     return request(`/activities${queryStr ? `?${queryStr}` : ''}`);
   },
 
-  // File upload to Cloudinary
+  // File upload to storage (Cloudflare R2)
   uploadFile: (file, folder = 'saraf-erp/documents') => {
     const formData = new FormData();
     formData.append('file', file);

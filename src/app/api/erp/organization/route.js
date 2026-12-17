@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { computeFieldChanges, logActivity } from '@/lib/server/activityLogger';
 import { authorizeRequest } from '@/lib/server/auth';
-import { deleteFromCloudinary } from '@/lib/server/cloudinary';
+import { deleteFromStorage } from '@/lib/server/storage';
 import { Organization } from '@/lib/server/models/Organization';
 
 const ALLOWED_ORG_FIELDS = [
@@ -45,7 +45,7 @@ export async function PUT(request) {
     await org.save();
 
     if (prevLogoPublicId && org.logoPublicId !== prevLogoPublicId) {
-      await deleteFromCloudinary(prevLogoPublicId);
+      await deleteFromStorage(prevLogoPublicId);
     }
     const changes = computeFieldChanges(previousObj, org.toObject());
     await logActivity('Updated Organization Settings', user, 'update', {

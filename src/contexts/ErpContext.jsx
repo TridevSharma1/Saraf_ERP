@@ -40,6 +40,8 @@ const INITIAL_STATE = {
   activities: [],
   integrations: {
     database: true,
+    storage: false,
+    r2: false,
     cloudinary: false,
     email: false
   }

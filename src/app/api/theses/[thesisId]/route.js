@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { NextResponse } from 'next/server';
 import { computeFieldChanges, logActivity } from '@/lib/server/activityLogger';
 import { authorizeRequest } from '@/lib/server/auth';
-import { deleteFromCloudinary } from '@/lib/server/cloudinary';
+import { deleteFromStorage } from '@/lib/server/storage';
 import { Thesis } from '@/lib/server/models/Thesis';
 
 function buildThesisQuery(thesisId) {
@@ -70,7 +70,7 @@ export async function PUT(request, context) {
     const nextIds = new Set(collectThesisPublicIds(thesis));
     const removedIds = collectThesisPublicIds(previousThesis).filter((id) => !nextIds.has(id));
     if (removedIds.length > 0) {
-      await Promise.all(removedIds.map((id) => deleteFromCloudinary(id)));
+      await Promise.all(removedIds.map((id) => deleteFromStorage(id)));
     }
 
     const changes = computeFieldChanges(previousThesis, thesis.toObject());
@@ -102,7 +102,7 @@ export async function DELETE(request, context) {
 
     const publicIds = collectThesisPublicIds(thesis);
     if (publicIds.length > 0) {
-      await Promise.all(publicIds.map((id) => deleteFromCloudinary(id)));
+      await Promise.all(publicIds.map((id) => deleteFromStorage(id)));
     }
 
     await logActivity(`Deleted Thesis ${thesisId}`, user, 'delete', {

@@ -9,6 +9,14 @@ function isInlineFile(fileName = '', url = '') {
   return /\.(pdf|png|jpg|jpeg|webp|gif)(\?|$|\s)/i.test(target);
 }
 
+function isManagedStorageUrl(url = '') {
+  return (
+    url.includes('res.cloudinary.com') ||
+    url.includes('.r2.dev') ||
+    url.includes('.r2.cloudflarestorage.com')
+  );
+}
+
 export function StoredDocumentLink({ url, publicId = '', fileName = '', label, className = '' }) {
   const { addToast } = useErp();
   const [opening, setOpening] = useState(false);
@@ -16,9 +24,9 @@ export function StoredDocumentLink({ url, publicId = '', fileName = '', label, c
   if (!url) return null;
 
   const displayLabel = label || fileName || 'View / Download File';
-  const isCloudinary = url.includes('res.cloudinary.com');
+  const isManagedStorage = isManagedStorageUrl(url);
 
-  if (!isCloudinary) {
+  if (!isManagedStorage) {
     return (
       <a href={url} target="_blank" rel="noreferrer" className={className} title={fileName || displayLabel}>
         {displayLabel}

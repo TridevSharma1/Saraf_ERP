@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { logActivity } from '@/lib/server/activityLogger';
 import { authorizeRequest } from '@/lib/server/auth';
-import { uploadBufferToCloudinary } from '@/lib/server/cloudinary';
+import { uploadBufferToStorage } from '@/lib/server/storage';
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
@@ -23,7 +23,12 @@ export async function POST(request) {
     const folder = String(formData.get('folder') || 'saraf-erp/documents');
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const result = await uploadBufferToCloudinary(buffer, file.name || 'document', folder);
+    const result = await uploadBufferToStorage(
+      buffer,
+      file.name || 'document',
+      folder,
+      file.type || ''
+    );
 
     await logActivity(`Uploaded file "${result.originalName}"`, user, 'upload', {
       section: 'upload',

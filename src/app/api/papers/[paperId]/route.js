@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { NextResponse } from 'next/server';
 import { computeFieldChanges, logActivity } from '@/lib/server/activityLogger';
 import { authorizeRequest } from '@/lib/server/auth';
-import { deleteFromCloudinary } from '@/lib/server/cloudinary';
+import { deleteFromStorage } from '@/lib/server/storage';
 import { ResearchPaper } from '@/lib/server/models/ResearchPaper';
 
 function buildPaperQuery(paperId) {
@@ -46,6 +46,13 @@ export async function PUT(request, context) {
       return NextResponse.json({ error: 'Research paper not found.' }, { status: 404 });
     }
 
+    if (
+      previousPaper.paperPdfPublicId &&
+      paper.paperPdfPublicId !== previousPaper.paperPdfPublicId
+    ) {
+      await deleteFromStorage(previousPaper.paperPdfPublicId);
+    }
+
     const changes = computeFieldChanges(previousPaper, paper.toObject());
     await logActivity(`Updated Research Paper ${paperId}`, user, 'update', {
       section: 'papers',
@@ -74,7 +81,7 @@ export async function DELETE(request, context) {
     }
 
     if (paper.paperPdfPublicId) {
-      await deleteFromCloudinary(paper.paperPdfPublicId);
+      await deleteFromStorage(paper.paperPdfPublicId);
     }
 
     await logActivity(`Deleted Research Paper ${paperId}`, user, 'delete', {

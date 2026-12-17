@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authorizeRequest } from '@/lib/server/auth';
-import { fetchCloudinaryDocument } from '@/lib/server/cloudinary';
+import { fetchStoredDocument } from '@/lib/server/storage';
 
 const MIME_BY_EXT = {
   pdf: 'application/pdf',
@@ -17,7 +17,8 @@ const MIME_BY_EXT = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   gif: 'image/gif',
-  webp: 'image/webp'
+  webp: 'image/webp',
+  svg: 'image/svg+xml'
 };
 
 export async function POST(request) {
@@ -34,7 +35,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Document URL or publicId is required.' }, { status: 400 });
     }
 
-    const { buffer, contentType, ext } = await fetchCloudinaryDocument({ url, publicId, name });
+    const { buffer, contentType, ext } = await fetchStoredDocument({ url, publicId, name });
     const resolvedType = MIME_BY_EXT[ext] || contentType || 'application/octet-stream';
     const isInline = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext) || resolvedType === 'application/pdf';
     const safeFilename = (name || `document${ext ? `.${ext}` : ''}`).replace(/["\r\n]/g, '_');

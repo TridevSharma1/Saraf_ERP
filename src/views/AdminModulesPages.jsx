@@ -263,7 +263,7 @@ export function ProfilePage() {
         <ProfileDetailsForm
           key={profileSyncKey}
           adminProfile={state.adminProfile}
-          isCloudinaryEnabled={Boolean(state.integrations?.cloudinary)}
+          isCloudinaryEnabled={Boolean(state.integrations?.storage ?? state.integrations?.cloudinary)}
           uploadDocument={uploadDocument}
           updateProfile={updateProfile}
           addToast={addToast}
@@ -651,7 +651,7 @@ export function SettingsPage() {
         <OrganizationSettingsForm
           key={orgSyncKey}
           organization={state.organization}
-          isStorageEnabled={Boolean(state.integrations?.cloudinary)}
+          isStorageEnabled={Boolean(state.integrations?.storage ?? state.integrations?.cloudinary)}
           uploadDocument={uploadDocument}
           updateOrganization={updateOrganization}
           addToast={addToast}
