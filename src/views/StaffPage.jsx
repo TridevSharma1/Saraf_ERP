@@ -111,28 +111,26 @@ function StaffFormContent({ initialStaff, departments, onSave, onClose }) {
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-semibold mb-1">Login Email *</label>
+            <label className="block text-xs font-semibold mb-1">Login Email</label>
             <input
               type="email"
-              required
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="staff@sarafacademy.org"
+              placeholder="staff@sarafacademy.org (optional)"
               className="w-full px-3 py-2 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">
-              {editingKey ? 'New Password (Optional)' : 'Password *'}
+              {editingKey ? 'New Password (Optional)' : 'Password (Optional)'}
             </label>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
-                required={!editingKey}
                 minLength={6}
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                placeholder={editingKey ? 'Leave blank to keep current' : 'Min 6 characters'}
+                placeholder={editingKey ? 'Leave blank to keep current' : 'Min 6 characters (optional)'}
                 className="w-full px-3 py-2 pr-14 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
               />
               <button

@@ -596,7 +596,7 @@ export function ResearchPapersPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Type of Publication *</label>
+              <label className="block text-xs font-semibold mb-1">Type of Publication</label>
               <select
                 value={journalForm.publicationType}
                 onChange={(e) => setJournalForm({ ...journalForm, publicationType: e.target.value })}
@@ -610,14 +610,14 @@ export function ResearchPapersPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Category *</label>
+              <label className="block text-xs font-semibold mb-1">Category</label>
               {journalCategories.length > 0 ? (
                 <select
-                  required
                   value={journalForm.category}
                   onChange={(e) => setJournalForm({ ...journalForm, category: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
                 >
+                  <option value="">— Select Category —</option>
                   {journalCategories.map((name) => (
                     <option key={name} value={name}>
                       {name}
@@ -626,7 +626,6 @@ export function ResearchPapersPage() {
                 </select>
               ) : (
                 <input
-                  required
                   value={journalForm.category}
                   onChange={(e) => setJournalForm({ ...journalForm, category: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
@@ -635,18 +634,16 @@ export function ResearchPapersPage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Journal Name *</label>
+            <label className="block text-xs font-semibold mb-1">Journal Name</label>
             <input
-              required
               value={journalForm.journalName}
               onChange={(e) => setJournalForm({ ...journalForm, journalName: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Publication Name *</label>
+            <label className="block text-xs font-semibold mb-1">Publication Name</label>
             <input
-              required
               value={journalForm.publicationName}
               onChange={(e) => setJournalForm({ ...journalForm, publicationName: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
@@ -654,18 +651,16 @@ export function ResearchPapersPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Publication Agency *</label>
+              <label className="block text-xs font-semibold mb-1">Publication Agency</label>
               <input
-                required
                 value={journalForm.publicationAgency}
                 onChange={(e) => setJournalForm({ ...journalForm, publicationAgency: e.target.value })}
                 className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">ISSN No *</label>
+              <label className="block text-xs font-semibold mb-1">ISSN No</label>
               <input
-                required
                 value={journalForm.issnNo}
                 onChange={(e) => setJournalForm({ ...journalForm, issnNo: e.target.value })}
                 className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"

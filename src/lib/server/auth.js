@@ -64,7 +64,7 @@ export function sanitizeStaff(staff) {
   return {
     id: String(staff._id),
     staffId: staff.staffId,
-    email: staff.email,
+    email: staff.email || '',
     name: staff.name,
     role: staff.designation || 'Staff Member',
     designation: staff.designation || 'Staff Member',

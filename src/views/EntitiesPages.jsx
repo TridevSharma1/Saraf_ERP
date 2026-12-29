@@ -209,6 +209,9 @@ function EntityCrudModule({
                       onChange={(e) => setFormData({ ...formData, [f.key]: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
                     >
+                      {!f.required && f.key !== 'status' && (
+                        <option value="">— Select {f.label} —</option>
+                      )}
                       {selectOptions.map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
@@ -385,25 +388,22 @@ export function ResearchersPage() {
           key: 'researchArea',
           label: 'Research Area',
           type: 'select',
-          options: state.categories.map((c) => c.name),
-          required: true
+          options: state.categories.map((c) => c.name)
         },
         {
           key: 'university',
           label: 'University',
           type: 'select',
-          options: state.universities.map((u) => u.name),
-          required: true
+          options: state.universities.map((u) => u.name)
         },
         {
           key: 'department',
           label: 'Department',
           type: 'select',
-          options: state.departments.map((d) => d.name),
-          required: true
+          options: state.departments.map((d) => d.name)
         },
-        { key: 'email', label: 'Email', type: 'email', required: true },
-        { key: 'phone', label: 'Phone', required: true },
+        { key: 'email', label: 'Email', type: 'email' },
+        { key: 'phone', label: 'Phone' },
         { key: 'publishedCount', label: 'Published Count', type: 'number' },
         { key: 'pendingCount', label: 'Pending Count', type: 'number' },
         { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] }
@@ -472,7 +472,7 @@ export function CategoriesPage() {
       ]}
       fields={[
         { key: 'name', label: 'Category Name', required: true },
-        { key: 'code', label: 'Short Code', required: true },
+        { key: 'code', label: 'Short Code' },
         { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
         { key: 'description', label: 'Description', type: 'textarea', full: true }
       ]}
@@ -523,7 +523,7 @@ export function DepartmentsPage() {
       ]}
       fields={[
         { key: 'name', label: 'Department Name', required: true },
-        { key: 'head', label: 'Department Head', required: true },
+        { key: 'head', label: 'Department Head' },
         { key: 'description', label: 'Description', type: 'textarea', full: true }
       ]}
       renderDetail={(d) => (
@@ -573,8 +573,8 @@ export function UniversitiesPage() {
       ]}
       fields={[
         { key: 'name', label: 'University Name', required: true, full: true },
-        { key: 'location', label: 'Location', required: true },
-        { key: 'country', label: 'Country', required: true },
+        { key: 'location', label: 'Location' },
+        { key: 'country', label: 'Country' },
         { key: 'website', label: 'Website URL' },
         { key: 'contact', label: 'Contact Number' }
       ]}

@@ -445,31 +445,30 @@ function ThesisFormContent({ initialThesis, onClose }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Name of Researcher *</label>
+            <label className="block text-xs font-semibold mb-1">Name of Researcher</label>
             <input
-              required
               value={formData.researchScholar}
               onChange={(e) => setFormData({ ...formData, researchScholar: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Name of Guide *</label>
+            <label className="block text-xs font-semibold mb-1">Name of Guide</label>
             <input
-              required
               value={formData.guideName}
               onChange={(e) => setFormData({ ...formData, guideName: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Name of University *</label>
+            <label className="block text-xs font-semibold mb-1">Name of University</label>
             {universityOptions.length > 0 ? (
               <select
                 value={formData.university}
                 onChange={(e) => setFormData({ ...formData, university: e.target.value })}
                 className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
               >
+                <option value="">— Select University —</option>
                 {universityOptions.map((name) => (
                   <option key={name} value={name}>
                     {name}

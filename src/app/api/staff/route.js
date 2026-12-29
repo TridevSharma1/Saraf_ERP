@@ -32,22 +32,24 @@ export async function POST(request) {
     if (!name) {
       return NextResponse.json({ error: 'Staff full name is required.' }, { status: 400 });
     }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
     }
-    if (!password || password.length < 6) {
+    if (password && password.length < 6) {
       return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 });
     }
 
-    const [dupAdmin, dupStaff] = await Promise.all([
-      Admin.findOne({ email }).lean(),
-      Staff.findOne({ email }).lean()
-    ]);
-    if (dupAdmin || dupStaff) {
-      return NextResponse.json(
-        { error: 'An account with this email address already exists.' },
-        { status: 400 }
-      );
+    if (email) {
+      const [dupAdmin, dupStaff] = await Promise.all([
+        Admin.findOne({ email }).lean(),
+        Staff.findOne({ email }).lean()
+      ]);
+      if (dupAdmin || dupStaff) {
+        return NextResponse.json(
+          { error: 'An account with this email address already exists.' },
+          { status: 400 }
+        );
+      }
     }
 
     const existing = await Staff.find({}, 'staffId').lean();
@@ -59,11 +61,10 @@ export async function POST(request) {
         1
       );
 
-    const passwordHash = await bcrypt.hash(password, 10);
-    const staff = await Staff.create({
+    const passwordHash = password ? await bcrypt.hash(password, 10) : '';
+    const staffPayload = {
       staffId,
       name,
-      email,
       passwordHash,
       phone: String(body.phone || '').trim(),
       designation: String(body.designation || 'Staff Member').trim() || 'Staff Member',
@@ -75,7 +76,12 @@ export async function POST(request) {
       avatarUrl: String(body.avatarUrl || '').trim(),
       permissions: sanitizePermissions(body.permissions),
       status: body.status === 'Inactive' ? 'Inactive' : 'Active'
-    });
+    };
+    if (email) {
+      staffPayload.email = email;
+    }
+
+    const staff = await Staff.create(staffPayload);
 
     await logActivity(`Created Staff ${staff.name} (${staffId})`, user, 'create', {
       section: 'staff',

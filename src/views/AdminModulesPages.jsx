@@ -146,10 +146,9 @@ function ProfileDetailsForm({ adminProfile, isCloudinaryEnabled, uploadDocument,
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold mb-1">Email Address *</label>
+          <label className="block text-xs font-semibold mb-1">Email Address</label>
           <input
             type="email"
-            required
             value={profileForm.email || ''}
             onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
             className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-slate-50 dark:bg-slate-900"
@@ -494,9 +493,8 @@ function OrganizationSettingsForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold mb-1">Project / ERP Title *</label>
+          <label className="block text-xs font-semibold mb-1">Project / ERP Title</label>
           <input
-            required
             value={orgForm.projectName || ''}
             onChange={(e) => setOrgForm({ ...orgForm, projectName: e.target.value })}
             className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-slate-50 dark:bg-slate-900"

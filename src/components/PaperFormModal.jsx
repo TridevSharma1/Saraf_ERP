@@ -166,9 +166,8 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold mb-1">Type of Publication *</label>
+          <label className="block text-xs font-semibold mb-1">Type of Publication</label>
           <select
-            required
             value={formData.publicationType}
             onChange={(e) => setFormData({ ...formData, publicationType: e.target.value })}
             className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
@@ -181,14 +180,14 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold mb-1">Category *</label>
+          <label className="block text-xs font-semibold mb-1">Category</label>
           {categoryOptions.length > 0 ? (
             <select
-              required
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value, researchArea: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
             >
+              <option value="">— Select Category —</option>
               {categoryOptions.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -197,7 +196,6 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
             </select>
           ) : (
             <input
-              required
               value={formData.category}
               onChange={(e) => setFormData({ ...formData, category: e.target.value, researchArea: e.target.value })}
               placeholder="Enter category"
@@ -207,9 +205,8 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold mb-1">Journal Name *</label>
+          <label className="block text-xs font-semibold mb-1">Journal Name</label>
           <input
-            required
             value={formData.journalName}
             onChange={(e) => setFormData({ ...formData, journalName: e.target.value })}
             className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
@@ -251,10 +248,9 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
           {formData.authors.map((auth, idx) => (
             <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
-                required={idx === 0}
                 value={auth.name}
                 onChange={(e) => updateAuthor(idx, 'name', e.target.value)}
-                placeholder={`Author-${idx + 1} Name${idx === 0 ? ' *' : ''}`}
+                placeholder={`Author-${idx + 1} Name`}
                 className="px-3 py-1.5 text-xs rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
               />
               <input
@@ -270,14 +266,14 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold mb-1">University *</label>
+          <label className="block text-xs font-semibold mb-1">University</label>
           {universityOptions.length > 0 ? (
             <select
-              required
               value={formData.university}
               onChange={(e) => setFormData({ ...formData, university: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
             >
+              <option value="">— Select University —</option>
               {universityOptions.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -286,7 +282,6 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
             </select>
           ) : (
             <input
-              required
               value={formData.university}
               onChange={(e) => setFormData({ ...formData, university: e.target.value })}
               placeholder="Enter university"
@@ -295,14 +290,14 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
           )}
         </div>
         <div>
-          <label className="block text-xs font-semibold mb-1">Department *</label>
+          <label className="block text-xs font-semibold mb-1">Department</label>
           {departmentOptions.length > 0 ? (
             <select
-              required
               value={formData.department}
               onChange={(e) => setFormData({ ...formData, department: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
             >
+              <option value="">— Select Department —</option>
               {departmentOptions.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -311,7 +306,6 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
             </select>
           ) : (
             <input
-              required
               value={formData.department}
               onChange={(e) => setFormData({ ...formData, department: e.target.value })}
               placeholder="Enter department"
@@ -320,10 +314,9 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
           )}
         </div>
         <div>
-          <label className="block text-xs font-semibold mb-1">Email *</label>
+          <label className="block text-xs font-semibold mb-1">Email</label>
           <input
             type="email"
-            required
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"

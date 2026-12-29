@@ -40,21 +40,25 @@ export async function PUT(request, context) {
 
     if (body.email !== undefined) {
       const normalizedEmail = String(body.email).trim().toLowerCase();
-      if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-        return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
-      }
-      if (normalizedEmail !== staff.email) {
-        const [dupAdmin, dupStaff] = await Promise.all([
-          Admin.findOne({ email: normalizedEmail }).lean(),
-          Staff.findOne({ email: normalizedEmail, _id: { $ne: staff._id } }).lean()
-        ]);
-        if (dupAdmin || dupStaff) {
-          return NextResponse.json(
-            { error: 'Another account already uses this email address.' },
-            { status: 400 }
-          );
+      if (!normalizedEmail) {
+        staff.email = undefined;
+      } else {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+          return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
         }
-        staff.email = normalizedEmail;
+        if (normalizedEmail !== staff.email) {
+          const [dupAdmin, dupStaff] = await Promise.all([
+            Admin.findOne({ email: normalizedEmail }).lean(),
+            Staff.findOne({ email: normalizedEmail, _id: { $ne: staff._id } }).lean()
+          ]);
+          if (dupAdmin || dupStaff) {
+            return NextResponse.json(
+              { error: 'Another account already uses this email address.' },
+              { status: 400 }
+            );
+          }
+          staff.email = normalizedEmail;
+        }
       }
     }
 
