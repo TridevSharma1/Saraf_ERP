@@ -59,7 +59,16 @@ export function DashboardPage() {
   }, [state.papers, state.theses, currentYear]);
 
   const submissionBreakdown = useMemo(() => {
-    const statuses = ['Published', 'Approved', 'Pending', 'Under Review', 'Revision Required', 'Rejected'];
+    const statuses = [
+      'Published',
+      'Accepted',
+      'Approved',
+      'Pending',
+      'Under Review',
+      'Revision Required',
+      'Rejected',
+      'Not Given to Publication'
+    ];
     return statuses.map((s) => ({
       label: s,
       papers: state.papers.filter((p) => p.status === s).length,

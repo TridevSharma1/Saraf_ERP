@@ -35,11 +35,11 @@ export function PaperDetailsView({ paper }) {
         <p><strong>Journal Name:</strong> {paper.journalName || '—'}</p>
         <p><strong>Publication Name:</strong> {paper.publicationName || '—'}</p>
         <p><strong>Publication Agency:</strong> {paper.publicationAgency || '—'}</p>
-        <p><strong>Category:</strong> {paper.category}</p>
-        <p><strong>Research Area:</strong> {paper.researchArea}</p>
-        <p><strong>Publication Date:</strong> {paper.publicationDate}</p>
-        <p><strong>University:</strong> {paper.university}</p>
-        <p><strong>Department:</strong> {paper.department}</p>
+        <p><strong>Category:</strong> {paper.category || '—'}</p>
+        <p><strong>Research Area:</strong> {paper.researchArea || '—'}</p>
+        <p><strong>Publication Date:</strong> {paper.publicationDate || '—'}</p>
+        <p><strong>University:</strong> {paper.university || '—'}</p>
+        <p><strong>Department:</strong> {paper.department || '—'}</p>
         <p><strong>Email:</strong> {paper.email}</p>
         <p><strong>Phone:</strong> {paper.phone || '—'}</p>
         <p>

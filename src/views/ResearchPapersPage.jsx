@@ -391,7 +391,15 @@ export function ResearchPapersPage() {
                 className="px-3 py-2 text-sm rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-slate-50 dark:bg-slate-900"
               >
                 <option value="">All Statuses</option>
-                {['Published', 'Approved', 'Pending', 'Under Review', 'Revision Required', 'Rejected'].map((s) => (
+                {[
+                  'Published',
+                  'Accepted',
+                  'Pending',
+                  'Under Review',
+                  'Revision Required',
+                  'Rejected',
+                  'Not Given to Publication'
+                ].map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
@@ -462,7 +470,7 @@ export function ResearchPapersPage() {
                         { key: 'researcherName', label: 'Author-1' },
                         { key: 'journalName', label: 'Journal / ISSN' },
                         { key: 'category', label: 'Category' },
-                        { key: 'status', label: 'Status' }
+                        { key: 'status', label: 'Publication Status' }
                       ].map((col) => (
                         <th
                           key={col.key}
@@ -485,7 +493,7 @@ export function ResearchPapersPage() {
                           {paper.paperId}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-xs font-medium">
-                          {paper.publicationType || 'Scopus'}
+                          {paper.publicationType || '—'}
                         </td>
                         <td className="px-4 py-3 max-w-xs">
                           <p className="font-medium text-slate-900 dark:text-slate-100 line-clamp-1">{paper.title}</p>
@@ -524,8 +532,8 @@ export function ResearchPapersPage() {
                             {paper.status !== 'Published' && (
                               <button
                                 type="button"
-                                onClick={() => setPaperStatus(paper.paperId, 'Approved')}
-                                title="Approve"
+                                onClick={() => setPaperStatus(paper.paperId, 'Accepted')}
+                                title="Mark as Accepted"
                                 className="p-1.5 rounded-lg text-[#2E8B57] hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-slate-700"
                               >
                                 <Icon name="check" className="w-4 h-4" />

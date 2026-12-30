@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useErp } from '../hooks/useErp';
-import { PUBLICATION_TYPES } from '../utils/helpers';
 import { StoredDocumentLink } from './StoredDocumentLink';
 import { Modal } from './UiPrimitives';
 
@@ -10,22 +9,22 @@ function createDefaultAuthors() {
   return Array.from({ length: 5 }, () => ({ name: '', affiliation: '' }));
 }
 
-function buildInitialPaper(initialPaper, prefillJournal, state) {
+function buildInitialPaper(initialPaper, prefillJournal) {
   const base = {
     paperId: '',
     title: '',
-    publicationType: prefillJournal?.publicationType || 'Scopus',
+    publicationType: prefillJournal?.publicationType || '',
     journalName: prefillJournal?.journalName || '',
     publicationName: prefillJournal?.publicationName || '',
     publicationAgency: prefillJournal?.publicationAgency || '',
     issnNo: prefillJournal?.issnNo || '',
     authors: createDefaultAuthors(),
-    researchArea: prefillJournal?.category || state.categories[0]?.name || '',
-    category: prefillJournal?.category || state.categories[0]?.name || '',
+    researchArea: prefillJournal?.category || '',
+    category: prefillJournal?.category || '',
     researcherName: '',
     coAuthor: '',
-    university: state.universities[0]?.name || '',
-    department: state.departments[0]?.name || '',
+    university: '',
+    department: '',
     email: '',
     phone: '',
     keywords: '',
@@ -40,14 +39,19 @@ function buildInitialPaper(initialPaper, prefillJournal, state) {
 
   if (!initialPaper) return base;
 
-  const paddedAuthors = Array.from({ length: 5 }, (_, idx) => ({
+  const authorCount = Math.max(5, initialPaper.authors?.length || 0);
+  const paddedAuthors = Array.from({ length: authorCount }, (_, idx) => ({
     name: initialPaper.authors?.[idx]?.name || (idx === 0 ? initialPaper.researcherName || '' : ''),
     affiliation: initialPaper.authors?.[idx]?.affiliation || ''
   }));
 
+  const normalizedStatus =
+    initialPaper.status === 'Approved' ? 'Accepted' : initialPaper.status || 'Pending';
+
   return {
     ...base,
     ...initialPaper,
+    status: normalizedStatus,
     authors: paddedAuthors
   };
 }
@@ -62,13 +66,12 @@ function mergeOptions(items, currentValue) {
 
 function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
   const { state, addPaper, updatePaper, uploadDocument } = useErp();
-  const [formData, setFormData] = useState(() => buildInitialPaper(initialPaper, prefillJournal, state));
+  const [formData, setFormData] = useState(() => buildInitialPaper(initialPaper, prefillJournal));
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const editingId = initialPaper?.paperId || null;
 
-  const categoryOptions = mergeOptions(state.categories || [], formData.category);
   const universityOptions = mergeOptions(state.universities || [], formData.university);
   const departmentOptions = mergeOptions(state.departments || [], formData.department);
 
@@ -116,6 +119,13 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
         coAuthor: next[1]?.name || prev.coAuthor
       };
     });
+  };
+
+  const addAuthor = () => {
+    setFormData((prev) => ({
+      ...prev,
+      authors: [...prev.authors, { name: '', affiliation: '' }]
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -167,41 +177,23 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
 
         <div>
           <label className="block text-xs font-semibold mb-1">Type of Publication</label>
-          <select
+          <input
+            type="text"
             value={formData.publicationType}
             onChange={(e) => setFormData({ ...formData, publicationType: e.target.value })}
+            placeholder="Enter type of publication"
             className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-          >
-            {PUBLICATION_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
+          />
         </div>
         <div>
           <label className="block text-xs font-semibold mb-1">Category</label>
-          {categoryOptions.length > 0 ? (
-            <select
-              value={formData.category}
-              onChange={(e) => setFormData({ ...formData, category: e.target.value, researchArea: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-            >
-              <option value="">— Select Category —</option>
-              {categoryOptions.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              value={formData.category}
-              onChange={(e) => setFormData({ ...formData, category: e.target.value, researchArea: e.target.value })}
-              placeholder="Enter category"
-              className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
-            />
-          )}
+          <input
+            type="text"
+            value={formData.category}
+            onChange={(e) => setFormData({ ...formData, category: e.target.value, researchArea: e.target.value })}
+            placeholder="Enter category"
+            className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
+          />
         </div>
 
         <div>
@@ -239,10 +231,10 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
         </div>
       </div>
 
-      {/* Authors 1 - 5 */}
+      {/* Authors */}
       <div className="space-y-2">
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-          Authors (Author-1 to Author-5 Name &amp; Affiliation)
+          Authors (Author-1 to Author-{formData.authors.length} Name &amp; Affiliation)
         </label>
         <div className="space-y-2">
           {formData.authors.map((auth, idx) => (
@@ -262,6 +254,13 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
             </div>
           ))}
         </div>
+        <button
+          type="button"
+          onClick={addAuthor}
+          className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-dashed border-[#0F4C81] text-[#0F4C81] hover:bg-[#0F4C81]/10 dark:border-sky-400 dark:text-sky-300 dark:hover:bg-sky-950/40 transition"
+        >
+          + Add Author
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -340,13 +339,21 @@ function PaperFormContent({ initialPaper, prefillJournal, onClose }) {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold mb-1">Status</label>
+          <label className="block text-xs font-semibold mb-1">Publication Status</label>
           <select
             value={formData.status}
             onChange={(e) => setFormData({ ...formData, status: e.target.value })}
             className="w-full px-3 py-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900"
           >
-            {['Pending', 'Under Review', 'Approved', 'Published', 'Revision Required', 'Rejected'].map((s) => (
+            {[
+              'Pending',
+              'Under Review',
+              'Accepted',
+              'Published',
+              'Revision Required',
+              'Rejected',
+              'Not Given to Publication'
+            ].map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>

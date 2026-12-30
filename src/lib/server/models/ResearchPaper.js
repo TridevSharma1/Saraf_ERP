@@ -12,7 +12,7 @@ const researchPaperSchema = new mongoose.Schema(
   {
     paperId: { type: String, required: true, unique: true, trim: true },
     title: { type: String, required: true, trim: true },
-    publicationType: { type: String, default: 'Scopus' },
+    publicationType: { type: String, default: '' },
     journalName: { type: String, default: '' },
     publicationName: { type: String, default: '' },
     publicationAgency: { type: String, default: '' },
@@ -35,7 +35,7 @@ const researchPaperSchema = new mongoose.Schema(
     paperPdfName: { type: String, default: '' },
     status: {
       type: String,
-      enum: ['Pending', 'Under Review', 'Revision Required', 'Approved', 'Published', 'Rejected'],
+      enum: ['Pending', 'Under Review', 'Revision Required', 'Accepted', 'Published', 'Rejected', 'Not Given to Publication'],
       default: 'Pending'
     },
     reviewer: { type: String, default: '' },
